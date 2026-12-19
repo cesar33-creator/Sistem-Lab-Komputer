@@ -14,7 +14,6 @@ class ListProgramStudis extends ListRecords
     {
         return [
             Actions\CreateAction::make()
-                ->label('Tambah Program Studi Baru'),
         ];
     }
 }

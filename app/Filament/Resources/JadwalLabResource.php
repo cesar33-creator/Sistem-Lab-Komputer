@@ -222,7 +222,9 @@ class JadwalLabResource extends Resource
                 Tables\Actions\DeleteAction::make(),
             ] : [])
             ->bulkActions($panel === 'admin' ? [
-                Tables\Actions\DeleteBulkAction::make(),
+                Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\DeleteBulkAction::make(),
+                ]),
             ] : []);
     }
 
@@ -238,6 +240,8 @@ class JadwalLabResource extends Resource
 
         return $query;
     }
+
+
 
     public static function getRelations(): array
     {

@@ -37,7 +37,8 @@ class ListJadwalLabs extends ListRecords
         }
 
         return [
-            Actions\CreateAction::make(),
+            Actions\CreateAction::make()
+                ->label('New Jadwal Lab')
         ];
     }
 }

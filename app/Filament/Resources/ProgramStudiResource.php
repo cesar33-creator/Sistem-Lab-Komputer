@@ -19,6 +19,8 @@ class ProgramStudiResource extends Resource
     protected static ?string $navigationLabel = 'Program Studi';
     protected static ?string $modelLabel = 'Program Studi';
     protected static ?string $pluralModelLabel = 'Program Studi';
+    protected static ?string $navigationGroup = 'Laboratorium';
+
     public static function getGloballySearchableAttributes(): array
     {
         return ['nama_prodi'];

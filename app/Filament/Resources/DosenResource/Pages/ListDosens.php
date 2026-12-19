@@ -21,7 +21,7 @@ class ListDosens extends ListRecords
     {
         return [
             Actions\CreateAction::make()
-                ->label('Tambah Dosen Baru'),
+                ->label('New Dosen'),
         ];
     }
 

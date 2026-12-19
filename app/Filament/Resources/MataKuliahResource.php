@@ -3,27 +3,35 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\MataKuliahResource\Pages;
-use App\Filament\Resources\MataKuliahResource\RelationManagers;
 use App\Models\MataKuliah;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class MataKuliahResource extends Resource
 {
     protected static ?string $model = MataKuliah::class;
+
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
+
     protected static ?string $navigationLabel = 'Mata Kuliah';
+
+    protected static ?string $navigationGroup = 'Akademik';
+
+    protected static ?int $navigationSort = 1;
 
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
-                //
+                Forms\Components\TextInput::make('nama_matkul')
+                    ->label('Nama Mata Kuliah')
+                    ->placeholder('Contoh: Pemrograman Web')
+                    ->required()
+                    ->maxLength(255)
+                    ->autofocus(),
             ]);
     }
 
@@ -31,13 +39,15 @@ class MataKuliahResource extends Resource
     {
         return $table
             ->columns([
-                //
+                Tables\Columns\TextColumn::make('nama_matkul')
+                    ->label('Nama Mata Kuliah')
+                    ->searchable()
+                    ->sortable()
             ])
-            ->filters([
-                //
-            ])
+            ->filters([])
             ->actions([
                 Tables\Actions\EditAction::make(),
+                Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([

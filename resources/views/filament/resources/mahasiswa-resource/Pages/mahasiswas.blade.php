@@ -244,7 +244,7 @@
 
                 @if ($canCreateMhs)
                     <a href="{{ $resourceClass::getUrl('create') }}" class="lab-btn-primary">
-                        + Tambah Mahasiswa
+                        + New Mahasiswa
                     </a>
                 @endif
             </div>
