@@ -1,0 +1,18 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+@config 'tailwind.config.js';
+
+.fi-topbar nav {
+    background-color: #dc2626 !important; /* red-600 */
+    backdrop-filter: none !important;
+}
+
+.dark .fi-topbar nav {
+    background-color: #dc2626 !important; /* tetap red-600 di dark mode */
+}
+
+.fi-topbar nav .fi-icon-btn,
+.fi-topbar nav .fi-topbar-item-label,
+.fi-topbar nav .fi-user-menu button {
+    color: white !important;
+}
