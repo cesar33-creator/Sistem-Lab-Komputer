@@ -238,6 +238,14 @@ class JadwalLabResource extends Resource
             return $query->where('nidn_dosen', $nidn);
         }
 
+        if (Filament::getCurrentPanel()?->getId() === 'mahasiswa') {
+            $idKelas = Filament::auth()->user()?->id_kelas;
+
+            return $idKelas === null
+                ? $query->whereRaw('1 = 0')
+                : $query->where('id_kelas', $idKelas);
+        }
+
         return $query;
     }
 

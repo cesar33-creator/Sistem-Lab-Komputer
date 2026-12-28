@@ -1,16 +1,16 @@
 @php
-    $resourceClass = static::getResource();
-    $canCreateMhs = $resourceClass::canCreate();
-    $paginator = $this->paginatedMahasiswa;
-    $rows = $paginator->getCollection();
-    $totalAll = $this->totalMahasiswa ?? 0;
-    $prodiMap = $this->prodiList ?? collect();
+$resourceClass = static::getResource();
+$canCreateMhs = $resourceClass::canCreate();
+$paginator = $this->paginatedMahasiswa;
+$rows = $paginator->getCollection();
+$totalAll = $this->totalMahasiswa ?? 0;
+$prodiMap = $this->prodiList ?? collect();
 
-    $from = $paginator->firstItem() ?? 0;
-    $to = $paginator->lastItem() ?? 0;
-    $totalFiltered = $paginator->total();
-    $currentPage = $paginator->currentPage();
-    $lastPage = $paginator->lastPage();
+$from = $paginator->firstItem() ?? 0;
+$to = $paginator->lastItem() ?? 0;
+$totalFiltered = $paginator->total();
+$currentPage = $paginator->currentPage();
+$lastPage = $paginator->lastPage();
 @endphp
 
 <x-filament-panels::page>
@@ -22,6 +22,7 @@
             box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
             padding: 1.25rem;
         }
+
         .dark .lab-card {
             background-color: #111827;
             border-color: #1f2937;
@@ -37,6 +38,7 @@
             background-color: #ffffff;
             color: #111827;
         }
+
         .dark .lab-input,
         .dark .lab-select {
             background-color: #1f2937;
@@ -60,6 +62,7 @@
             text-decoration: none;
             white-space: nowrap;
         }
+
         .lab-btn-primary:hover {
             background-color: #7f0d0d;
         }
@@ -71,14 +74,25 @@
             color: #6b7280;
             border-bottom: 1px solid #e5e7eb;
         }
+
         .lab-table td {
             padding: .75rem;
             border-bottom: 1px solid #f3f4f6;
             vertical-align: middle;
         }
-        .lab-table tr:last-child td { border-bottom: 0; }
-        .dark .lab-table th { border-color: #1f2937; color: #9ca3af; }
-        .dark .lab-table td { border-color: #1f2937; }
+
+        .lab-table tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .dark .lab-table th {
+            border-color: #1f2937;
+            color: #9ca3af;
+        }
+
+        .dark .lab-table td {
+            border-color: #1f2937;
+        }
 
         .mhs-progress-wrap {
             position: relative;
@@ -90,6 +104,7 @@
             border-radius: 9999px;
             overflow: visible;
         }
+
         .dark .mhs-progress-wrap {
             background-color: #374151;
         }
@@ -117,6 +132,7 @@
             background-color: #111827;
             z-index: 2;
         }
+
         .dark .mhs-threshold-line {
             background-color: #f9fafb;
         }
@@ -131,6 +147,7 @@
             padding-top: .875rem;
             border-top: 1px solid #e5e7eb;
         }
+
         .dark .mhs-pagination-wrap {
             border-color: #1f2937;
         }
@@ -151,31 +168,37 @@
             cursor: pointer;
             transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
         }
+
         .dark .mhs-page-btn {
             background-color: #1f2937;
             border-color: #374151;
             color: #e5e7eb;
         }
+
         .mhs-page-btn:hover:not(:disabled):not(.is-active) {
             background-color: #fef2f2;
             border-color: #971010;
             color: #971010;
         }
+
         .dark .mhs-page-btn:hover:not(:disabled):not(.is-active) {
             background-color: rgba(151, 16, 16, 0.22);
             border-color: #dc2626;
             color: #fca5a5;
         }
+
         .mhs-page-btn:disabled {
             opacity: .45;
             cursor: not-allowed;
         }
+
         .mhs-page-btn.is-active {
             background-color: #971010;
             border-color: #971010;
             color: #ffffff;
             font-weight: 600;
         }
+
         .mhs-page-btn.is-active:hover {
             background-color: #7f0d0d;
             border-color: #7f0d0d;
@@ -198,10 +221,10 @@
                     <div style="flex: 1 1 12rem;">
                         <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Cari Mahasiswa</label>
                         <input type="text"
-                               wire:model.live.debounce.300ms="search"
-                               placeholder="Cari nama atau NIM"
-                               class="lab-input"
-                               style="width: 100%;">
+                            wire:model.live.debounce.300ms="search"
+                            placeholder="Cari nama atau NIM"
+                            class="lab-input"
+                            style="width: 100%;">
                     </div>
 
                     <div>
@@ -209,7 +232,7 @@
                         <select wire:model.live="prodiId" class="lab-select" style="min-width: 11.5rem;">
                             <option value="">Semua program studi</option>
                             @foreach ($prodiMap as $idProdi => $namaProdi)
-                                <option value="{{ $idProdi }}">{{ $namaProdi }}</option>
+                            <option value="{{ $idProdi }}">{{ $namaProdi }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -219,7 +242,7 @@
                         <select wire:model.live="angkatan" class="lab-select" style="min-width: 7.5rem;">
                             <option value="">Semua</option>
                             @foreach ($this->angkatanList as $itemAngkatan)
-                                <option value="{{ $itemAngkatan }}">{{ $itemAngkatan }}</option>
+                            <option value="{{ $itemAngkatan }}">{{ $itemAngkatan }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -243,9 +266,9 @@
                 <h2 class="text-base font-bold text-gray-900 dark:text-white">Daftar Mahasiswa</h2>
 
                 @if ($canCreateMhs)
-                    <a href="{{ $resourceClass::getUrl('create') }}" class="lab-btn-primary">
-                        + New Mahasiswa
-                    </a>
+                <a href="{{ $resourceClass::getUrl('create') }}" class="lab-btn-primary">
+                    New Mahasiswa
+                </a>
                 @endif
             </div>
 
@@ -263,29 +286,29 @@
                     </thead>
                     <tbody>
                         @forelse ($rows as $mhs)
-                            @php
-                                $namaProdiTampil = optional($mhs->programStudi)->nama_prodi
-                                    ?? optional($mhs->prodi)->nama_prodi
-                                    ?? ($prodiMap[$mhs->id_prodi ?? null] ?? '-');
-                                $hadirPersen = min(100, max(0, (float) ($mhs->kehadiran_persen ?? 0)));
-                                $hadirFormatted = rtrim(rtrim(number_format($hadirPersen, 2, '.', ''), '0'), '.');
-                                $memenuhiAmbang = $hadirPersen >= 75;
-                                $lebarBar = $hadirPersen . '%';
-                                $canEditMhs = $resourceClass::canEdit($mhs);
-                                $canDeleteMhs = $resourceClass::canDelete($mhs);
-                            @endphp
-                            <tr wire:key="mhs-row-{{ $mhs->getKey() }}">
-                                <td>
-                                    <div class="font-semibold text-gray-900 dark:text-white">{{ $mhs->nama_lengkap ?? '-' }}</div>
-                                    <div class="text-xs text-gray-500 dark:text-gray-400">NIM {{ $mhs->nim }}</div>
-                                </td>
-                                <td class="text-gray-700 dark:text-gray-300">{{ $namaProdiTampil }}</td>
-                                <td class="text-gray-700 dark:text-gray-300">{{ $mhs->angkatan ?? '-' }}</td>
-                                <td>
-                                    <div style="display: flex; align-items: center; gap: .625rem;">
-                                        <div class="mhs-progress-wrap" title="Batas minimal kehadiran: 75%">
-                                            <div class="mhs-progress-bar {{ $memenuhiAmbang ? 'is-aman' : 'is-kurang' }}"
-                                                @style(['width: ' . $lebarBar])></div>
+                        @php
+                        $namaProdiTampil = optional($mhs->programStudi)->nama_prodi
+                        ?? optional($mhs->prodi)->nama_prodi
+                        ?? ($prodiMap[$mhs->id_prodi ?? null] ?? '-');
+                        $hadirPersen = min(100, max(0, (float) ($mhs->kehadiran_persen ?? 0)));
+                        $hadirFormatted = rtrim(rtrim(number_format($hadirPersen, 2, '.', ''), '0'), '.');
+                        $memenuhiAmbang = $hadirPersen >= 75;
+                        $lebarBar = $hadirPersen . '%';
+                        $canEditMhs = $resourceClass::canEdit($mhs);
+                        $canDeleteMhs = $resourceClass::canDelete($mhs);
+                        @endphp
+                        <tr wire:key="mhs-row-{{ $mhs->getKey() }}">
+                            <td>
+                                <div class="font-semibold text-gray-900 dark:text-white">{{ $mhs->nama_lengkap ?? '-' }}</div>
+                                <div class="text-xs text-gray-500 dark:text-gray-400">NIM {{ $mhs->nim }}</div>
+                            </td>
+                            <td class="text-gray-700 dark:text-gray-300">{{ $namaProdiTampil }}</td>
+                            <td class="text-gray-700 dark:text-gray-300">{{ $mhs->angkatan ?? '-' }}</td>
+                            <td>
+                                <div style="display: flex; align-items: center; gap: .625rem;">
+                                    <div class="mhs-progress-wrap" title="Batas minimal kehadiran: 75%">
+                                        <div class="mhs-progress-bar {{ $memenuhiAmbang ? 'is-aman' : 'is-kurang' }}"
+                                            @style(['width: ' . $lebarBar])></div>
                                             <span class="mhs-threshold-line" title="Batas 75%"></span>
                                         </div>
                                         <span class="font-semibold text-gray-900 dark:text-white" style="white-space: nowrap;">
@@ -313,21 +336,20 @@
                                                 color="danger"
                                                 icon="heroicon-m-trash"
                                                 size="sm"
-                                                wire:click="hapusRecord('{{ $mhs->getKey() }}')"
-                                                wire:confirm="Hapus data {{ $mhs->nama_lengkap }}?"
-                                            >
-                                                Delete
+                                                wire:click="hapusRecord(' {{ $mhs->getKey() }}')"
+                                            wire:confirm="Hapus data {{ $mhs->nama_lengkap }}?">
+                                            Delete
                                             </x-filament::link>
-                                        @endif
-                                    </div>
-                                </td>
-                            </tr>
+                                            @endif
+                                        </div>
+                            </td>
+                        </tr>
                         @empty
-                            <tr>
-                                <td colspan="6" class="py-10 text-center text-gray-400">
-                                    Belum ada data mahasiswa.
-                                </td>
-                            </tr>
+                        <tr>
+                            <td colspan="6" class="py-10 text-center text-gray-400">
+                                Belum ada data mahasiswa.
+                            </td>
+                        </tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -337,38 +359,38 @@
             <div class="mhs-pagination-wrap">
                 <div class="text-xs text-gray-500 dark:text-gray-400">
                     @if ($totalFiltered > 0)
-                        Menampilkan {{ $from }}–{{ $to }} dari {{ $totalFiltered }} mahasiswa
+                    Menampilkan {{ $from }}–{{ $to }} dari {{ $totalFiltered }} mahasiswa
                     @else
-                        Menampilkan 0 dari 0 mahasiswa
+                    Menampilkan 0 dari 0 mahasiswa
                     @endif
                 </div>
 
                 @if ($totalFiltered > 0)
-                    <div style="display: inline-flex; align-items: center; gap: .25rem;">
-                        <button type="button"
-                                wire:click="halamanSebelumnya"
-                                @disabled($currentPage <= 1)
-                                class="mhs-page-btn"
-                                aria-label="Halaman sebelumnya">
-                            &lt;
-                        </button>
+                <div style="display: inline-flex; align-items: center; gap: .25rem;">
+                    <button type="button"
+                        wire:click="halamanSebelumnya"
+                        @disabled($currentPage <=1)
+                        class="mhs-page-btn"
+                        aria-label="Halaman sebelumnya">
+                        &lt;
+                    </button>
 
-                        @for ($i = 1; $i <= $lastPage; $i++)
-                            <button type="button"
-                                    wire:click="pindahHalaman({{ $i }})"
-                                    class="mhs-page-btn {{ $i === $currentPage ? 'is-active' : '' }}">
-                                {{ $i }}
-                            </button>
+                    @for ($i = 1; $i <= $lastPage; $i++)
+                        <button type="button"
+                        wire:click="pindahHalaman({{ $i }})"
+                        class="mhs-page-btn {{ $i === $currentPage ? 'is-active' : '' }}">
+                        {{ $i }}
+                        </button>
                         @endfor
 
                         <button type="button"
-                                wire:click="halamanBerikutnya"
-                                @disabled($currentPage >= $lastPage)
-                                class="mhs-page-btn"
-                                aria-label="Halaman berikutnya">
+                            wire:click="halamanBerikutnya"
+                            @disabled($currentPage>= $lastPage)
+                            class="mhs-page-btn"
+                            aria-label="Halaman berikutnya">
                             &gt;
                         </button>
-                    </div>
+                </div>
                 @endif
             </div>
         </div>

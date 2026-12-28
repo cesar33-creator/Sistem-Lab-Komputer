@@ -4,6 +4,7 @@ use App\Http\Controllers\UnifiedLoginController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::get('/', function () {
     if (Auth::guard('mahasiswa')->check()) {
@@ -26,6 +27,30 @@ Route::get('/login', fn () => redirect()->route('login'));
 
 // Submit login terpadu
 Route::post('/login', [UnifiedLoginController::class, 'login'])->name('login.submit');
+
+Route::get('/dosen/foto-profil', function () {
+    $dosen = Auth::guard('dosen')->user();
+    $path = $dosen?->foto;
+    $directory = 'foto-dosen/'.bin2hex((string) $dosen?->getAuthIdentifier());
+    abort_unless(is_string($path) && $path === $directory.'/'.basename($path) && ! str_contains($path, '\\') && Storage::disk('local')->exists($path), 404);
+
+    return response()->file(Storage::disk('local')->path($path), [
+        'Cache-Control' => 'private, no-store',
+        'X-Content-Type-Options' => 'nosniff',
+    ])->setPrivate();
+})->middleware('auth:dosen')->name('dosen.foto');
+
+Route::get('/admin/foto-profil', function () {
+    $admin = Auth::guard('web')->user();
+    $path = $admin?->foto;
+    $directory = 'foto-admin/'.bin2hex((string) $admin?->getAuthIdentifier());
+    abort_unless(is_string($path) && $path === $directory.'/'.basename($path) && ! str_contains($path, '\\') && Storage::disk('local')->exists($path), 404);
+
+    return response()->file(Storage::disk('local')->path($path), [
+        'Cache-Control' => 'private, no-store',
+        'X-Content-Type-Options' => 'nosniff',
+    ])->setPrivate();
+})->middleware('auth:web')->name('admin.foto');
 
 // Logout terpadu dari panel mana pun, selalu kembali ke /
 Route::post('/logout', function (Request $request) {

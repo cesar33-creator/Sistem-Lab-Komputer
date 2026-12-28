@@ -3,15 +3,20 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\CustomLogin;
+use App\Filament\EditBiodataMahasiswa;
+use App\Filament\MahasiswaDashboard;
 use App\Filament\Resources\AbsensiResource;
 use App\Filament\Resources\JadwalLabResource;
+use App\Filament\Resources\ModulResource;
 use App\Filament\Resources\NilaiResource;
 use App\Filament\Resources\TugasResource;
+use App\Support\ProfileMenu;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Pages;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -37,6 +42,15 @@ class MahasiswaPanelProvider extends PanelProvider
             ->login(fn () => redirect('/'))
             // ->login(CustomLogin::class)
             ->authGuard('mahasiswa')
+            ->profile(EditBiodataMahasiswa::class, isSimple: false)
+            ->userMenuItems(['profile' => ProfileMenu::make()])
+            ->navigationItems([
+                NavigationItem::make('Edit Biodata')
+                    ->icon('heroicon-o-user-circle')
+                    ->sort(-1)
+                    ->url(fn (): string => EditBiodataMahasiswa::getUrl(panel: 'mahasiswa'))
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.mahasiswa.auth.profile')),
+            ])
             ->brandName('Lab Komputer UKRI — Mahasiswa')
             ->brandLogo(fn () => request()->routeIs('filament.mahasiswa.auth.login') || request()->is('mahasiswa/login')
                 ? new HtmlString('<img src="' . e(asset('image/ukri_logo.png')) . '" alt="Logo UKRI" class="h-20 w-auto">')
@@ -128,10 +142,11 @@ class MahasiswaPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Mahasiswa/Resources'), for: 'App\\Filament\\Mahasiswa\\Resources')
             ->discoverPages(in: app_path('Filament/Mahasiswa/Pages'), for: 'App\\Filament\\Mahasiswa\\Pages')
             ->pages([
-                Pages\Dashboard::class,
+                MahasiswaDashboard::class,
             ])
             ->resources([
                 JadwalLabResource::class,
+                ModulResource::class,
                 AbsensiResource::class,
                 TugasResource::class,
                 NilaiResource::class,

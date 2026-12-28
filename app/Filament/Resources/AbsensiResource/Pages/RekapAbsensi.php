@@ -4,13 +4,12 @@ namespace App\Filament\Resources\AbsensiResource\Pages;
 
 use App\Filament\Resources\AbsensiResource;
 use App\Models\Absensi;
-use App\Models\Kelas;
 use App\Models\Mahasiswa;
 use App\Models\Pertemuan;
+use App\Support\JadwalAbsensi;
 use Filament\Resources\Pages\Page;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -23,14 +22,18 @@ class RekapAbsensi extends Page
 
     protected static ?string $title = 'Rekap Absensi Mahasiswa';
 
-    public ?int $kelasId = null;
+    public ?int $jadwalId = null;
 
     /** 'semua' atau ID pertemuan (int/string) */
     public string|int $pertemuan = 'semua';
 
     public function mount(): void
     {
-        $this->kelasId = (int) (request()->query('kelasId') ?: Kelas::query()->value('id'));
+        $requested = request()->query('jadwalId');
+        $this->jadwalId = $requested ? (int) $requested : JadwalAbsensi::query()->orderBy('id')->value('id');
+        if ($this->jadwalId) {
+            JadwalAbsensi::find($this->jadwalId);
+        }
         $this->pertemuan = 'semua';
     }
 
@@ -46,27 +49,24 @@ class RekapAbsensi extends Page
 
     public function kembaliKeAbsensi()
     {
-        return redirect()->to(AbsensiResource::getUrl('index'));
+        return redirect()->to(AbsensiResource::getUrl('index', ['jadwalId' => $this->jadwalId]));
     }
 
     public function getKelasListProperty(): Collection
     {
-        return Kelas::orderBy('nama_kelas')->pluck('nama_kelas', 'id');
+        return JadwalAbsensi::options();
     }
 
     public function getPertemuanListProperty(): Collection
     {
-        $items = Pertemuan::query()->orderBy('id')->get();
-
         $daftar = collect(['semua' => 'Semua']);
 
-        if ($items->isEmpty()) {
-            foreach (range(1, 16) as $i) {
-                $daftar->put($i, "Pertemuan {$i}");
-            }
-
+        if (! $this->jadwalId) {
             return $daftar;
         }
+
+        JadwalAbsensi::find($this->jadwalId);
+        $items = Pertemuan::query()->where('id_jadwal', $this->jadwalId)->orderBy('pertemuan_ke')->orderBy('id')->get();
 
         foreach ($items as $p) {
             $label = $p->judul
@@ -81,19 +81,18 @@ class RekapAbsensi extends Page
 
     public function getMahasiswaListProperty(): Collection
     {
-        if (! $this->kelasId) {
+        if (! $this->jadwalId) {
             return collect();
         }
 
-        $query = Mahasiswa::query();
+        $jadwal = JadwalAbsensi::find($this->jadwalId);
 
-        if (Schema::hasColumn('mahasiswas', 'id_kelas')) {
-            $query->where('id_kelas', $this->kelasId);
-        } elseif (Schema::hasColumn('mahasiswas', 'kelas_id')) {
-            $query->where('kelas_id', $this->kelasId);
-        }
+        return Mahasiswa::query()->where('id_kelas', $jadwal->id_kelas)->orderBy('nim')->get();
+    }
 
-        return $query->orderBy('nim')->get();
+    public function updatedJadwalId(): void
+    {
+        $this->pertemuan = 'semua';
     }
 
     public function getDataRekapProperty(): Collection
@@ -105,6 +104,9 @@ class RekapAbsensi extends Page
         }
 
         $nims = $mahasiswas->pluck('nim')->all();
+
+        abort_unless($this->pertemuanList->has($this->pertemuan), 404);
+        $pertemuanIds = $this->pertemuanList->keys()->filter(fn ($id) => $id !== 'semua')->all();
 
         if (! $this->isSemuaPertemuan()) {
             $pertemuanId = (int) $this->pertemuan;
@@ -136,6 +138,7 @@ class RekapAbsensi extends Page
 
         $allRows = Absensi::query()
             ->whereIn('nim', $nims)
+            ->whereIn('id_pertemuan', $pertemuanIds)
             ->get(['nim', 'status_kehadiran', 'progres'])
             ->groupBy('nim');
 
@@ -170,7 +173,7 @@ class RekapAbsensi extends Page
     public function exportCsv(): StreamedResponse
     {
         $items = $this->dataRekap;
-        $namaKelas = $this->kelasList[$this->kelasId] ?? 'Semua-Kelas';
+        $namaKelas = $this->kelasList[$this->jadwalId] ?? 'Belum-ada-jadwal';
         $slugKelas = Str::slug($namaKelas);
         $isSemua = $this->isSemuaPertemuan();
 

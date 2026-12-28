@@ -96,7 +96,8 @@
                 <div class="flex flex-wrap gap-4">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Kelas</label>
-                        <select wire:model.live="kelasId" class="absensi-select" style="min-width: 15rem;">
+                        <select wire:model.live="jadwalId" class="absensi-select" style="min-width: 15rem;">
+                            @if ($this->kelasList->isEmpty()) <option value="">Belum ada kelas diampu</option> @endif
                             @foreach ($this->kelasList as $id => $nama)
                                 <option value="{{ $id }}">{{ $nama }}</option>
                             @endforeach
@@ -106,6 +107,7 @@
                     <div>
                         <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Pertemuan</label>
                         <select wire:model.live="pertemuan" class="absensi-select" style="min-width: 10rem;">
+                            @if ($this->pertemuanList->isEmpty()) <option value="">Belum ada pertemuan</option> @endif
                             @foreach ($this->pertemuanList as $id => $label)
                                 <option value="{{ $id }}">{{ $label }}</option>
                             @endforeach
@@ -114,18 +116,22 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" wire:click="semuaHadir" class="absensi-btn absensi-btn-soft">
+                    <button type="button" wire:click="semuaHadir" class="absensi-btn absensi-btn-soft" @disabled(! $pertemuan)>
                         Semua Hadir
                     </button>
-                    <button type="button" wire:click="rekap" class="absensi-btn">
+                    <button type="button" wire:click="rekap" class="absensi-btn" @disabled(! $jadwalId)>
                         Rekap
                     </button>
-                    <button type="button" wire:click="simpan" class="absensi-btn absensi-btn-primary">
+                    <button type="button" wire:click="simpan" class="absensi-btn absensi-btn-primary" @disabled(! $pertemuan)>
                         Simpan Absensi
                     </button>
                 </div>
             </div>
         </div>
+
+        @if ($jadwalId && $this->pertemuanList->isEmpty())
+            <p class="text-sm text-gray-500">Belum ada pertemuan untuk jadwal ini. Tambahkan pertemuan melalui menu Pertemuan terlebih dahulu.</p>
+        @endif
 
         {{-- Daftar Mahasiswa --}}
         <div class="absensi-card" style="margin-top: 1rem;">
@@ -143,7 +149,7 @@
                         <tr>
                             <th style="width: 40%;">Nama</th>
                             <th style="width: 20%;">NIM</th>
-                            <th>Kehadiran Pertemuan {{ $pertemuan }}</th>
+                            <th>Kehadiran {{ $this->pertemuanList[$pertemuan] ?? '' }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -158,7 +164,7 @@
                                     <div class="flex flex-wrap gap-2">
                                         @foreach ($opsiStatus as $opsi)
                                             <button type="button"
-                                                    wire:click="setStatus('{{ $mhs->nim }}', '{{ $opsi }}')"
+                                                    wire:click="setStatus('{{ $mhs->nim }}', '{{ $opsi }}')" @disabled(! $pertemuan)
                                                     @class([
                                                         'absensi-pill',
                                                         'absensi-pill-' . strtolower($opsi),

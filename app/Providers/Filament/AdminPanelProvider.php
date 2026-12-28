@@ -3,12 +3,15 @@
 namespace App\Providers\Filament;
 
 // use App\Filament\Pages\Auth\CustomLogin;
+use App\Filament\EditBiodataAdmin;
 use App\Filament\Widgets\CustomAdminDashboard;
+use App\Support\ProfileMenu;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Pages;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -30,6 +33,15 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             ->id('admin')
             ->path('admin')
+            ->profile(EditBiodataAdmin::class, isSimple: false)
+            ->userMenuItems(['profile' => ProfileMenu::make()])
+            ->navigationItems([
+                NavigationItem::make('Edit Biodata')
+                    ->icon('heroicon-o-user-circle')
+                    ->sort(-1)
+                    ->url(fn (): string => EditBiodataAdmin::getUrl(panel: 'admin'))
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.auth.profile')),
+            ])
             ->login(fn () => redirect('/'))
             // ->login(fn () => redirect()->route('login'))
             // ->login(CustomLogin::class)

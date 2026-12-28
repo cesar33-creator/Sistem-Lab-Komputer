@@ -15,6 +15,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class PengumpulanTugasResource extends Resource
 {
+    protected static bool $isDiscovered = false;
+
     protected static ?string $model = PengumpulanTugas::class;
     protected static ?string $navigationIcon = 'heroicon-o-document-check';
     protected static ?string $navigationLabel = 'Pengumpulan Tugas';

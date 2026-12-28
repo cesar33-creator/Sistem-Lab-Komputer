@@ -5,11 +5,15 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\PertemuanResource\Pages;
 use App\Models\JadwalLab;
 use App\Models\Pertemuan;
+use App\Support\JadwalAbsensi;
+use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class PertemuanResource extends Resource
 {
@@ -19,13 +23,65 @@ class PertemuanResource extends Resource
 
     protected static ?string $navigationLabel = 'Pertemuan';
 
+    protected static ?string $navigationGroup = 'Perkuliahan';
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return static::canViewAny();
+    }
+
+    public static function canViewAny(): bool
+    {
+        return Filament::getCurrentPanel()?->getId() === 'dosen' && auth('dosen')->check();
+    }
+
+    public static function canCreate(): bool
+    {
+        return static::canViewAny();
+    }
+
+    public static function canView(Model $record): bool
+    {
+        return static::ownsRecord($record);
+    }
+
+    public static function canEdit(Model $record): bool
+    {
+        return static::ownsRecord($record);
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return static::ownsRecord($record);
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return static::canViewAny();
+    }
+
+    protected static function ownsRecord(Model $record): bool
+    {
+        return static::canViewAny() && JadwalAbsensi::query()->whereKey($record->id_jadwal)->exists();
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        if (! static::canViewAny()) {
+            return parent::getEloquentQuery()->whereRaw('1 = 0');
+        }
+
+        return parent::getEloquentQuery()
+            ->whereHas('jadwalLab', fn (Builder $query) => $query->where('nidn_dosen', auth('dosen')->id()));
+    }
+
     public static function form(Form $form): Form
     {
         return $form
             ->schema([
                 Forms\Components\Select::make('id_jadwal')
                     ->label('Jadwal Lab')
-                    ->options(fn() => JadwalLab::query()
+                    ->options(fn() => JadwalAbsensi::query()
                         ->with(['mataKuliah', 'ruangan'])
                         ->orderBy('hari')
                         ->orderBy('jam_mulai')
@@ -42,6 +98,9 @@ class PertemuanResource extends Resource
                         ]))
                     ->searchable()
                     ->preload()
+                    ->in(fn () => JadwalAbsensi::query()->pluck('id')->all())
+                    ->disabledOn('edit')
+                    ->helperText('Jadwal tidak dapat diubah setelah pertemuan dibuat agar data absensi tetap terhubung.')
                     ->required(),
                 Forms\Components\TextInput::make('pertemuan_ke')
                     ->label('Pertemuan Ke')
@@ -86,11 +145,13 @@ class PertemuanResource extends Resource
             ])
             ->actions([
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->modalDescription('Menghapus pertemuan juga menghapus seluruh absensi mahasiswa pada pertemuan ini.'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->modalDescription('Menghapus pertemuan juga menghapus seluruh absensi mahasiswa pada pertemuan yang dipilih.'),
                 ]),
             ]);
     }

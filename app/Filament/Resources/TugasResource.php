@@ -5,7 +5,6 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\TugasResource\Pages;
 use App\Models\Tugas;
 use Filament\Facades\Filament;
-use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -14,6 +13,7 @@ use Filament\Tables\Table;
 class TugasResource extends Resource
 {
     protected static ?string $model = Tugas::class;
+
     protected static ?string $navigationIcon = 'heroicon-o-inbox-stack';
 
     public static function getNavigationLabel(): string
@@ -91,8 +91,6 @@ class TugasResource extends Resource
     {
         return [
             'index' => Pages\ListTugas::route('/'),
-            'create' => Pages\CreateTugas::route('/create'),
-            'edit' => Pages\EditTugas::route('/{record}/edit'),
         ];
     }
 }

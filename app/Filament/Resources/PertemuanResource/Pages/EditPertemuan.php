@@ -13,7 +13,8 @@ class EditPertemuan extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Actions\DeleteAction::make(),
+            Actions\DeleteAction::make()
+                ->modalDescription('Menghapus pertemuan juga menghapus seluruh absensi mahasiswa pada pertemuan ini.'),
         ];
     }
 }

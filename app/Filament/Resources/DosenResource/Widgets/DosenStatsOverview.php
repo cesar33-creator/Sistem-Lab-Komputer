@@ -10,9 +10,11 @@ class DosenStatsOverview extends BaseWidget
 {
     protected function getStats(): array
     {
+        $programCount = Dosen::query()->distinct()->count('id_prodi');
+
         return [
             Stat::make('Total Dosen', Dosen::count())
-                ->description('16 aktif • 2 cuti')
+                ->description("Terdaftar di {$programCount} program studi")
                 ->descriptionIcon('heroicon-m-user-group'),
         ];
     }

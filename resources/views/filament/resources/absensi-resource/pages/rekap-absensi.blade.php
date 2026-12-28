@@ -204,9 +204,10 @@
                 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem;">
                     <div>
                         <label class="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Kelas</label>
-                        <select wire:model.live="kelasId"
+                        <select wire:model.live="jadwalId"
                                 class="rekap-select"
                                 style="min-width: 11rem; height: 2.5rem; padding-top: 0; padding-bottom: 0;">
+                            @if ($this->kelasList->isEmpty()) <option value="">Belum ada kelas diampu</option> @endif
                             @foreach ($this->kelasList as $id => $nama)
                                 <option value="{{ $id }}">{{ $nama }}</option>
                             @endforeach

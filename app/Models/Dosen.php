@@ -4,12 +4,13 @@ namespace App\Models;
 
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
+use Filament\Models\Contracts\HasAvatar;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-class Dosen extends Authenticatable implements FilamentUser, HasName
+class Dosen extends Authenticatable implements FilamentUser, HasAvatar, HasName
 {
     use HasFactory, Notifiable;
 
@@ -26,7 +27,9 @@ class Dosen extends Authenticatable implements FilamentUser, HasName
         'nama_dosen',
         'email',
         'no_hp',
+        'bidang_keahlian',
         'id_prodi',
+        'foto',
         'status',
     ];
 
@@ -42,6 +45,11 @@ class Dosen extends Authenticatable implements FilamentUser, HasName
     public function getFilamentName(): string
     {
         return (string) ($this->nama_dosen ?? $this->nidn);
+    }
+
+    public function getFilamentAvatarUrl(): ?string
+    {
+        return filled($this->foto) ? route('dosen.foto') : null;
     }
 
     public function getRememberTokenName(): ?string

@@ -52,9 +52,13 @@ class DosenResource extends Resource
                 Forms\Components\TextInput::make('no_hp')
                     ->tel()
                     ->placeholder('08XXXXXXXXXX'),
+                Forms\Components\TextInput::make('bidang_keahlian')
+                    ->label('Bidang Keahlian')
+                    ->maxLength(255)
+                    ->placeholder('Contoh: Kecerdasan Buatan'),
                 Forms\Components\Select::make('id_prodi')
                     ->relationship('programStudi', 'nama_prodi')
-                    ->label('Bidang Keahlian / Program Studi')
+                    ->label('Program Studi')
                     ->required(),
             ]);
     }

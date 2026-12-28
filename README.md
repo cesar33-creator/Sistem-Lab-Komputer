@@ -7,6 +7,42 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Input nilai praktikum
+
+Admin dapat menambah dan mengubah nama kelas serta program studinya melalui menu Kelas. Saat nama kelas diubah, nama pada jadwal yang masih sama dengan nama lama ikut diperbarui; nama jadwal khusus tidak diubah. Kelas tidak dapat dihapus selama masih digunakan oleh mahasiswa, jadwal, nilai, modul, atau tugas.
+
+Panel dosen menyediakan input nilai untuk mahasiswa dalam kelas dan mata kuliah yang ada di jadwal dosen, termasuk mahasiswa dari program studi yang berbeda. Kepesertaan ditentukan berdasarkan kelas mahasiswa; sistem belum mencatat pendaftaran mata kuliah per mahasiswa. Jalankan `php artisan migrate` untuk menambahkan kolom nilai modul serta keterkaitan mahasiswa, kelas, dan mata kuliah. Data nilai lama yang belum memiliki keterkaitan tersebut tetap tersimpan dan tidak otomatis dimasukkan ke kelas tertentu.
+
+Nilai akhir dihitung dari modul 20%, tugas 20%, UTS 30%, dan UAS 30%. Batas grade adalah A ≥ 85, B ≥ 80, C ≥ 65, D ≥ 50, dan E < 50; grade C atau lebih tinggi dinyatakan lulus. Ringkasan hanya menghitung mahasiswa yang keempat nilainya lengkap. PDF mencerminkan isi formulir saat diekspor, termasuk perubahan yang belum disimpan.
+
+Panel dosen memilih semester 1–8 saat menginput nilai. Panel mahasiswa dapat memfilter nilai dan ringkasan berdasarkan semester; semester ganjil/genap ditentukan dari angka semester. Nilai lama tanpa semester tetap tersimpan dan dapat diperbarui melalui pilihan “Semester belum ditentukan”, tetapi nilai baru harus memiliki semester. Rata-rata menggunakan batas grade yang sama dan dihitung dari nilai akhir yang sesuai pilihan semester.
+
+Untuk memindahkan nilai lama, dosen memilih kelas dan mata kuliah, memilih “Semester belum ditentukan”, lalu menekan “Pindahkan Nilai Lama” dan memilih semester tujuan. Semua nilai lama pada kelas dan mata kuliah tersebut dipindahkan, termasuk nilai mahasiswa yang sudah pindah kelas. Jika ada nilai ganda atau nilai pada semester tujuan, seluruh pemindahan dibatalkan dan NIM yang bermasalah ditampilkan.
+
+Pada absensi dosen, pilihan kelas menampilkan kelas dan mata kuliah berdasarkan jadwal yang diampu. Daftar mahasiswa dan rekap mengikuti kelas jadwal tersebut, termasuk mahasiswa dari program studi berbeda. Pertemuan dan rekap mengikuti jadwal tersebut. Dosen mengelola pertemuan jadwal yang diampunya melalui menu Pertemuan sebelum menyimpan absensi. Jadwal pertemuan yang sudah dibuat tidak dapat diubah; menghapus pertemuan juga menghapus absensi yang terhubung. Data absensi lama tetap terhubung ke pertemuan yang sebelumnya tersimpan dan tidak dipindahkan secara otomatis.
+
+## Modul praktikum
+
+Dosen mengelola modul melalui menu Modul dan memilih kelas yang diampu. Mahasiswa hanya melihat modul untuk kelasnya dan dapat mengunduh file melalui aplikasi. File PDF, DOC, atau DOCX bersifat opsional, maksimal 10 MB, dan tersimpan pada disk privat `local`. Jalankan migrasi untuk menambahkan dosen dan kelas pada modul; modul lama tetap tersimpan tanpa dosen dan kelas, sehingga tidak ditampilkan sampai data tersebut ditentukan.
+
+Saat membuat modul, dosen memilih pasangan kelas dan mata kuliah sesuai jadwalnya. Modul yang sebelumnya hanya memiliki kelas tetap tersedia dengan mata kuliah “Belum ditentukan”; dosen dapat memilih mata kuliahnya melalui edit modul.
+
+Dashboard dosen menampilkan jadwal berdasarkan hari dalam jadwal lab dan menghitung mahasiswa di bawah 75% dari jumlah hadir dibagi jumlah absensi yang sudah dicatat untuk setiap mahasiswa dan jadwal. Mahasiswa yang belum memiliki catatan absensi tidak dihitung. Kehadiran dosen belum dicatat sistem dan ditampilkan sebagai data yang belum tersedia.
+
+Dosen dapat memperbarui nama, program studi, dan foto melalui Edit Biodata. NIDN ditampilkan tetapi tidak dapat diubah karena merupakan identitas akun. Foto disimpan pada disk privat dan hanya disajikan ke akun dosen yang bersangkutan; jalankan migrasi untuk menambahkan kolom foto.
+
+Dosen dapat memberi dan mencabut izin pengumpulan setelah tenggat untuk tiap mahasiswa melalui daftar pengumpulan tugas. Mahasiswa dapat mengunggah, melihat, mengganti, atau menghapus pengumpulannya sampai tenggat; setelah itu tindakan tersebut memerlukan izin dosen. Izin tetap berlaku sampai dicabut, dan pengumpulan atau perubahan setelah tenggat berstatus terlambat. Ketika kelas atau mata kuliah tugas diubah, izin sebelumnya dihapus. Jalankan migrasi untuk menambahkan penyimpanan izin.
+
+Admin dapat memperbarui nama, email, dan foto melalui Edit Biodata. Email baru digunakan untuk masuk ke panel admin. Foto bersifat privat; jalankan migrasi untuk menambahkan kolom foto admin.
+
+Mahasiswa dapat memperbarui nama, program studi, angkatan, semester, dan dosen wali melalui Edit Biodata. NIM ditampilkan tetapi tidak dapat diubah karena merupakan identitas akun.
+
+Dashboard mahasiswa menghitung kehadiran dari jumlah hadir dibanding seluruh catatan absensi mahasiswa, tanpa filter semester. Jadwal hari ini berdasarkan kelas dan hari pada jadwal berulang; halaman jadwal mahasiswa juga hanya menampilkan kelasnya. Tugas belum dikumpulkan termasuk tugas yang tenggatnya sudah lewat; tenggat terdekat hanya mencakup tugas yang belum lewat. Pengumuman terbaru berasal dari isi pengumuman modul yang tersedia untuk kelas mahasiswa.
+
+Statistik dosen pada panel admin menampilkan jumlah dosen dan jumlah program studi berbeda yang memiliki dosen. Status aktif atau cuti tidak ditampilkan karena belum dicatat pada data dosen.
+
+Pencarian global di navbar panel dosen mencakup menu, kelas, jadwal, pertemuan, modul, tugas, absensi, dan nilai yang sesuai akses dosen. Hasil dibatasi hingga lima data per kategori; hasil tugas, kelas, dan jadwal membuka halaman daftar terkait.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

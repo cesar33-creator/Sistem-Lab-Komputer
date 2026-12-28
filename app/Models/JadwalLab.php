@@ -15,6 +15,11 @@ class JadwalLab extends Model
         return $this->belongsTo(MataKuliah::class, 'id_matkul', 'id'); // ganti 'id' jika PK-nya berbeda
     }
 
+    public function kelas()
+    {
+        return $this->belongsTo(Kelas::class, 'id_kelas');
+    }
+
     public function ruangan()
     {
         return $this->belongsTo(Ruangan::class, 'id_ruangan', 'id'); // ganti 'id' jika PK-nya berbeda

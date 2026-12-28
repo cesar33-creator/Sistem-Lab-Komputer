@@ -3,15 +3,22 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Auth\CustomLogin;
+use App\Filament\DosenDashboard;
+use App\Filament\DosenGlobalSearchProvider;
+use App\Filament\EditBiodataDosen;
 use App\Filament\Resources\AbsensiResource;
 use App\Filament\Resources\JadwalLabResource;
 use App\Filament\Resources\KelasResource;
+use App\Filament\Resources\ModulResource;
 use App\Filament\Resources\NilaiResource;
+use App\Filament\Resources\PertemuanResource;
 use App\Filament\Resources\TugasResource;
+use App\Support\ProfileMenu;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationItem;
 use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
@@ -38,6 +45,16 @@ class DosenPanelProvider extends PanelProvider
             ->login(fn () => redirect('/'))
             // ->login(fn () => redirect()->route('login'))
             ->authGuard('dosen')
+            ->globalSearch(DosenGlobalSearchProvider::class)
+            ->profile(EditBiodataDosen::class, isSimple: false)
+            ->userMenuItems(['profile' => ProfileMenu::make()])
+            ->navigationItems([
+                NavigationItem::make('Edit Biodata')
+                    ->icon('heroicon-o-user-circle')
+                    ->sort(-1)
+                    ->url(fn (): string => EditBiodataDosen::getUrl(panel: 'dosen'))
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.dosen.auth.profile')),
+            ])
             ->brandName('Lab Komputer UKRI — Dosen')
             ->brandLogo(fn () => request()->routeIs('filament.dosen.auth.login') || request()->is('dosen/login')
                 ? new HtmlString('<img src="' . e(asset('image/ukri_logo.png')) . '" alt="Logo UKRI" class="h-20 w-auto">')
@@ -129,12 +146,14 @@ class DosenPanelProvider extends PanelProvider
             ->discoverResources(in: app_path('Filament/Dosen/Resources'), for: 'App\\Filament\\Dosen\\Resources')
             ->discoverPages(in: app_path('Filament/Dosen/Pages'), for: 'App\\Filament\\Dosen\\Pages')
             ->pages([
-                Pages\Dashboard::class,
+                DosenDashboard::class,
             ])
             ->resources([
                 AbsensiResource::class,
                 KelasResource::class,
+                ModulResource::class,
                 NilaiResource::class,
+                PertemuanResource::class,
                 TugasResource::class,
                 JadwalLabResource::class,
             ])

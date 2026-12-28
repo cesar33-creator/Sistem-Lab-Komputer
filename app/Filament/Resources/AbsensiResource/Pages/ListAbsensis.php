@@ -4,10 +4,10 @@ namespace App\Filament\Resources\AbsensiResource\Pages;
 
 use App\Filament\Resources\AbsensiResource;
 use App\Models\Absensi;
-use App\Models\Kelas;
 use App\Models\Mahasiswa;
 use App\Models\MataKuliah;
 use App\Models\Pertemuan;
+use App\Support\JadwalAbsensi;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
@@ -25,7 +25,7 @@ class ListAbsensis extends Page
 
     protected static ?string $title = 'Absensi';
 
-    public ?int $kelasId = null;
+    public ?int $jadwalId = null;
 
     public ?int $pertemuan = null;
 
@@ -40,17 +40,25 @@ class ListAbsensis extends Page
         return Filament::getCurrentPanel()?->getId() === 'mahasiswa';
     }
 
+    public function getView(): string
+    {
+        return $this->isMahasiswaPanel()
+            ? 'filament.resources.absensi-resource.pages.absensi-mahasiswa'
+            : 'filament.resources.absensi-resource.pages.absensis';
+    }
+
     public function mount(): void
     {
         if ($this->isMahasiswaPanel()) {
-            static::$view = 'filament.resources.absensi-resource.pages.absensi-mahasiswa';
-
             return;
         }
 
-        static::$view = 'filament.resources.absensi-resource.pages.absensis';
-        $this->kelasId = Kelas::query()->value('id');
-        $this->pertemuan = Pertemuan::query()->value('id') ?? 1;
+        $requested = request()->query('jadwalId');
+        $this->jadwalId = $requested ? (int) $requested : JadwalAbsensi::query()->orderBy('id')->value('id');
+        if ($this->jadwalId) {
+            JadwalAbsensi::find($this->jadwalId);
+        }
+        $this->pertemuan = $this->pertemuanList->keys()->first();
         $this->muatData();
     }
 
@@ -170,12 +178,13 @@ class ListAbsensis extends Page
         ];
     }
 
-    public function updatedKelasId(): void
+    public function updatedJadwalId(): void
     {
         if ($this->isMahasiswaPanel()) {
             return;
         }
 
+        $this->pertemuan = $this->pertemuanList->keys()->first();
         $this->muatData();
     }
 
@@ -192,7 +201,7 @@ class ListAbsensis extends Page
     {
         $nims = $this->mahasiswaList->pluck('nim')->all();
 
-        if (empty($nims) || ! $this->pertemuan) {
+        if (empty($nims) || ! $this->pertemuan || ! $this->pertemuanList->has($this->pertemuan)) {
             $this->status = [];
             $this->progres = [];
             return;
@@ -225,46 +234,37 @@ class ListAbsensis extends Page
 
     public function getKelasListProperty(): Collection
     {
-        return Kelas::orderBy('nama_kelas')->pluck('nama_kelas', 'id');
+        return JadwalAbsensi::options();
     }
 
     public function getPertemuanListProperty(): Collection
     {
-        $items = Pertemuan::query()->orderBy('id')->get();
-
-        if ($items->isEmpty()) {
-            return collect(range(1, 16))->mapWithKeys(fn ($i) => [$i => "Pertemuan {$i}"]);
+        if (! $this->jadwalId) {
+            return collect();
         }
 
-        return $items->mapWithKeys(function ($p) {
-            $label = $p->judul
-                ?? $p->nama_pertemuan
-                ?? (isset($p->pertemuan_ke) ? "Pertemuan {$p->pertemuan_ke}" : "Pertemuan {$p->id}");
+        JadwalAbsensi::find($this->jadwalId);
 
-            return [$p->id => $label];
-        });
+        return Pertemuan::query()->where('id_jadwal', $this->jadwalId)
+            ->orderBy('pertemuan_ke')->orderBy('id')->get()
+            ->mapWithKeys(fn (Pertemuan $pertemuan) => [$pertemuan->id => "Pertemuan {$pertemuan->pertemuan_ke}"]);
     }
 
     public function getMahasiswaListProperty(): Collection
     {
-        if (! $this->kelasId) {
+        if (! $this->jadwalId) {
             return collect();
         }
 
-        $query = Mahasiswa::query();
+        $jadwal = JadwalAbsensi::find($this->jadwalId);
 
-        if (Schema::hasColumn('mahasiswas', 'id_kelas')) {
-            $query->where('id_kelas', $this->kelasId);
-        } elseif (Schema::hasColumn('mahasiswas', 'kelas_id')) {
-            $query->where('kelas_id', $this->kelasId);
-        }
-
-        return $query->orderBy('nim')->get();
+        return Mahasiswa::query()->where('id_kelas', $jadwal->id_kelas)->orderBy('nim')->get();
     }
 
     public function getRekapProperty(): array
     {
-        $hitung = array_count_values(array_filter($this->status));
+        $allowedNims = $this->mahasiswaList->pluck('nim')->all();
+        $hitung = array_count_values(array_filter(array_intersect_key($this->status, array_flip($allowedNims))));
 
         return [
             'Hadir' => $hitung['Hadir'] ?? 0,
@@ -279,6 +279,9 @@ class ListAbsensis extends Page
         if ($this->isMahasiswaPanel()) {
             return;
         }
+
+        abort_unless($this->mahasiswaList->contains('nim', $nim), 403);
+        abort_unless(in_array($status, ['Hadir', 'Izin', 'Sakit', 'Alpha'], true), 422);
 
         $this->status[$nim] = $status;
         $this->progres[$nim] = $status === 'Hadir' ? 10 : 0;
@@ -300,7 +303,7 @@ class ListAbsensis extends Page
     {
         return redirect()->to(
             AbsensiResource::getUrl('rekap', [
-                'kelasId'   => $this->kelasId,
+                'jadwalId'  => $this->jadwalId,
                 'pertemuan' => $this->pertemuan,
             ])
         );
@@ -312,7 +315,7 @@ class ListAbsensis extends Page
             return;
         }
 
-        if (! $this->pertemuan) {
+        if (! $this->pertemuan || ! $this->pertemuanList->has($this->pertemuan)) {
             Notification::make()
                 ->title('Pilih pertemuan terlebih dahulu')
                 ->warning()
