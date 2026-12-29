@@ -32,6 +32,7 @@
         .tugas-dosen-overlay { position: fixed; z-index: 50; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, .55); }
         .tugas-dosen-dialog { width: min(100%, 560px); max-height: 90vh; overflow-y: auto; padding: 24px; border-radius: 12px; background: #fff; box-shadow: 0 20px 50px rgba(15, 23, 42, .25); }
         .tugas-dosen-dialog.is-wide { width: min(100%, 800px); }
+        .tugas-dosen-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
         .tugas-dosen-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
         .tugas-dosen-dialog-actions .tugas-dosen-submit { padding: 0 16px; }
         .tugas-dosen-submission-list { min-width: 580px; }
@@ -172,7 +173,7 @@
     </div>
 
     @if ($editingTaskId && ($editingTask = $this->editingTask))
-        <div class="tugas-dosen-overlay" wire:keydown.escape.window="cancelEditTask">
+        <div class="tugas-dosen-overlay" wire:click.self="cancelEditTask" wire:keydown.escape.window="cancelEditTask">
             <section class="tugas-dosen-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-tugas-title">
                 <h2 id="edit-tugas-title" class="tugas-dosen-panel-title">Edit Tugas</h2>
                 <form class="tugas-dosen-form" wire:submit="updateTask">
@@ -200,8 +201,8 @@
                         @error('editDeadlineTugas') <span class="tugas-dosen-error">{{ $message }}</span> @enderror
                     </div>
                     <div class="tugas-dosen-dialog-actions">
-                        <button type="button" class="tugas-dosen-action" wire:click="cancelEditTask">Batal</button>
-                        <button type="submit" class="tugas-dosen-submit" wire:loading.attr="disabled" wire:target="updateTask">Simpan Perubahan</button>
+                        <x-filament::button type="button" color="gray" wire:click="cancelEditTask">{{ __('filament-panels::resources/pages/edit-record.form.actions.cancel.label') }}</x-filament::button>
+                        <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="updateTask">{{ __('filament-panels::resources/pages/edit-record.form.actions.save.label') }}</x-filament::button>
                     </div>
                 </form>
             </section>
@@ -209,12 +210,15 @@
     @endif
 
     @if ($viewingSubmissionsTaskId && ($viewingTask = $this->viewingTask))
-        <div class="tugas-dosen-overlay" wire:keydown.escape.window="closeSubmissions">
+        <div class="tugas-dosen-overlay" wire:click.self="closeSubmissions" x-on:keydown.escape.window="if (!$wire.mountedActions.length) $wire.closeSubmissions()">
             <section class="tugas-dosen-dialog is-wide" role="dialog" aria-modal="true" aria-labelledby="pengumpulan-tugas-title">
-                <h2 id="pengumpulan-tugas-title" class="tugas-dosen-panel-title">Pengumpulan: {{ $viewingTask->judul_tugas }}</h2>
+                <div class="tugas-dosen-dialog-header">
+                    <h2 id="pengumpulan-tugas-title" class="tugas-dosen-panel-title">Pengumpulan: {{ $viewingTask->judul_tugas }}</h2>
+                    <x-filament::icon-button icon="heroicon-m-x-mark" color="gray" label="Tutup pengumpulan" aria-label="Tutup pengumpulan" wire:click="closeSubmissions" />
+                </div>
                 <div class="tugas-dosen-table-wrap">
                     <table class="tugas-dosen-list tugas-dosen-submission-list">
-                        <thead><tr><th>Mahasiswa</th><th>NIM</th><th>Waktu Pengumpulan</th><th>Status</th><th>Berkas</th></tr></thead>
+                        <thead><tr><th>Mahasiswa</th><th>NIM</th><th>Waktu Pengumpulan</th><th>Status</th><th>Berkas</th><th>Izin Setelah Tenggat</th></tr></thead>
                         <tbody>
                             @forelse ($viewingTask->pengumpulanTugas as $submission)
                                 <tr>
@@ -223,15 +227,26 @@
                                     <td>{{ $submission->tanggal_kumpul->locale('id')->translatedFormat('d M Y · H.i') }}</td>
                                     <td>{{ $submission->status_pengumpulan }}</td>
                                     <td><button type="button" class="tugas-dosen-action" wire:click="downloadDosenSubmission({{ $submission->id }})" aria-label="Unduh pengumpulan {{ $submission->nim }}">Unduh</button></td>
+                                    <td>
+                                        @if ($submission->mahasiswa && $viewingTask->id_kelas && (string) $submission->mahasiswa->id_kelas === (string) $viewingTask->id_kelas)
+                                            @if (in_array($submission->nim, $this->permissionNims, true))
+                                                <button type="button" class="tugas-dosen-action is-danger" wire:click="mountAction('revokeSubmissionPermission', { taskId: {{ $viewingTask->id }}, nim: {{ \Illuminate\Support\Js::from((string) $submission->nim) }} })" aria-label="Cabut izin {{ $submission->mahasiswa->nama_lengkap }}">Cabut Izin</button>
+                                            @else
+                                                <button type="button" class="tugas-dosen-action" wire:click="mountAction('grantSubmissionPermission', { taskId: {{ $viewingTask->id }}, nim: {{ \Illuminate\Support\Js::from((string) $submission->nim) }} })" aria-label="Berikan izin {{ $submission->mahasiswa->nama_lengkap }}">Berikan Izin</button>
+                                            @endif
+                                        @else
+                                            -
+                                        @endif
+                                    </td>
                                 </tr>
                             @empty
-                                <tr><td class="tugas-dosen-empty" colspan="5">Belum ada mahasiswa yang mengumpulkan tugas.</td></tr>
+                                <tr><td class="tugas-dosen-empty" colspan="6">Belum ada mahasiswa yang mengumpulkan tugas.</td></tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
                 <h3 class="tugas-dosen-panel-title" style="margin-top: 20px">Izin Pengumpulan Setelah Tenggat</h3>
-                <p class="tugas-dosen-hint">Izin berlaku sampai dicabut, termasuk untuk mahasiswa yang belum mengumpulkan.</p>
+                <p class="tugas-dosen-hint">Izin mahasiswa yang belum mengumpulkan berlaku sampai dicabut. Izin untuk pengumpulan yang ada diatur pada daftar di atas.</p>
                 <div class="tugas-dosen-table-wrap">
                     <table class="tugas-dosen-list tugas-dosen-submission-list">
                         <thead><tr><th>Mahasiswa</th><th>NIM</th><th>Izin</th><th>Aksi</th></tr></thead>
@@ -243,14 +258,14 @@
                                     <td>{{ $student->has_submission_permission ? 'Diberikan' : 'Belum diberikan' }}</td>
                                     <td>
                                         @if ($student->has_submission_permission)
-                                            <button type="button" class="tugas-dosen-action is-danger" wire:click="mountAction('revokeSubmissionPermission', { taskId: {{ $viewingTask->id }}, nim: {{ json_encode((string) $student->nim) }} })" aria-label="Cabut izin {{ $student->nama_lengkap }}">Cabut Izin</button>
+                                            <button type="button" class="tugas-dosen-action is-danger" wire:click="mountAction('revokeSubmissionPermission', { taskId: {{ $viewingTask->id }}, nim: {{ \Illuminate\Support\Js::from((string) $student->nim) }} })" aria-label="Cabut izin {{ $student->nama_lengkap }}">Cabut Izin</button>
                                         @else
-                                            <button type="button" class="tugas-dosen-action" wire:click="mountAction('grantSubmissionPermission', { taskId: {{ $viewingTask->id }}, nim: {{ json_encode((string) $student->nim) }} })" aria-label="Berikan izin {{ $student->nama_lengkap }}">Berikan Izin</button>
+                                            <button type="button" class="tugas-dosen-action" wire:click="mountAction('grantSubmissionPermission', { taskId: {{ $viewingTask->id }}, nim: {{ \Illuminate\Support\Js::from((string) $student->nim) }} })" aria-label="Berikan izin {{ $student->nama_lengkap }}">Berikan Izin</button>
                                         @endif
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td class="tugas-dosen-empty" colspan="4">{{ $viewingTask->id_kelas ? 'Tidak ada mahasiswa dalam kelas tugas ini.' : 'Izin tidak tersedia karena tugas ini belum memiliki kelas.' }}</td></tr>
+                                <tr><td class="tugas-dosen-empty" colspan="4">{{ $viewingTask->id_kelas ? 'Tidak ada mahasiswa yang belum mengumpulkan tugas.' : 'Izin tidak tersedia karena tugas ini belum memiliki kelas.' }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>

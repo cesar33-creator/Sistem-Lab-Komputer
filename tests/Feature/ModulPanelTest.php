@@ -209,17 +209,23 @@ class ModulPanelTest extends TestCase
     public function test_module_form_displays_clear_sections_on_create_and_edit(): void
     {
         Livewire::test(CreateModul::class)
-            ->assertSee('Tambah Modul')
+            ->assertSee('Create Modul')
+            ->assertSeeHtml('<span class="text-sm text-gray-500 dark:text-gray-400">Bagikan materi praktikum kepada mahasiswa di kelas yang Anda ampu.</span>')
             ->assertSee('Informasi Modul')
             ->assertSee('Materi dan Pengumuman')
-            ->assertSee('Simpan Modul');
+            ->assertSee('Create')
+            ->assertSee('Create & create another')
+            ->assertSee('Cancel')
+            ->assertDontSee('Simpan Modul');
 
         $module = $this->insertModule('Modul lama kelas', '123', 1);
         Livewire::test(EditModul::class, ['record' => $module->id])
             ->assertSee('Edit Modul')
             ->assertSee('Informasi Modul')
             ->assertSee('Materi dan Pengumuman')
-            ->assertSee('Simpan Perubahan');
+            ->assertSee('Save changes')
+            ->assertSee('Cancel')
+            ->assertDontSee('Simpan Perubahan');
     }
 
     public function test_existing_module_without_course_can_be_edited_and_assigned(): void

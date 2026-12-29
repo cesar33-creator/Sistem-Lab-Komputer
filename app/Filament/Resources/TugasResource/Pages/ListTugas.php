@@ -9,8 +9,11 @@ use App\Models\JadwalLab;
 use App\Models\Mahasiswa;
 use App\Models\PengumpulanTugas;
 use App\Models\Tugas;
+use App\Services\StudentSubmissionAccess;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\Support\Htmlable;
@@ -20,8 +23,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 use RuntimeException;
 
@@ -54,9 +59,47 @@ class ListTugas extends ListRecords
 
     public ?int $selectedTaskId = null;
 
+    public ?int $viewingSubmissionId = null;
+
     public bool $editingSubmission = false;
 
-    public $submissionFile = null;
+    public ?array $submissionData = [];
+
+    protected function getForms(): array
+    {
+        return [...parent::getForms(), 'submissionForm'];
+    }
+
+    public function submissionForm(Form $form): Form
+    {
+        return $form
+            ->schema([
+                FileUpload::make('file')
+                    ->label('Pilih file tugas')
+                    ->required()
+                    ->disk('local')
+                    ->visibility('private')
+                    ->storeFiles(false)
+                    ->previewable(false)
+                    ->maxSize(10240)
+                    ->getUploadedFileUsing(function (string $file): array {
+                        abort_unless($this->selectedTaskId && $this->editingSubmission, 404);
+                        $task = $this->findTaskForCurrentStudent($this->selectedTaskId);
+                        $this->authorizeStudentSubmissionAccess($task);
+                        $submission = $task->pengumpulanTugas()->where('nim', $this->currentStudentNim())->first();
+                        abort_unless($submission && $submission->file_tugas === $file && Storage::disk('local')->exists($file), 404);
+
+                        return [
+                            'name' => basename($file),
+                            'size' => Storage::disk('local')->size($file),
+                            'type' => Storage::disk('local')->mimeType($file),
+                            'url' => null,
+                        ];
+                    })
+                    ->helperText('PDF, Office, atau arsip ZIP/RAR. Maksimal 10 MB.'),
+            ])
+            ->statePath('submissionData');
+    }
 
     public function getView(): string
     {
@@ -363,14 +406,14 @@ class ListTugas extends ListRecords
     public function confirmDeleteTaskAction(): Action
     {
         return Action::make('confirmDeleteTask')
-            ->label('Hapus')
+            ->label(__('filament-actions::delete.single.label'))
             ->color('danger')
             ->icon('heroicon-o-trash')
             ->requiresConfirmation()
-            ->modalHeading('Hapus Tugas')
-            ->modalDescription('Semua pengumpulan dan berkas mahasiswa untuk tugas ini juga akan dihapus. Tindakan ini tidak dapat dibatalkan.')
-            ->modalSubmitActionLabel('Hapus Tugas')
-            ->modalCancelActionLabel('Batal')
+            ->modalHeading(__('filament-actions::delete.single.modal.heading', ['label' => 'Tugas']))
+            ->modalDescription('Deleting this task will also delete all student submissions and files. This action cannot be undone.')
+            ->modalSubmitActionLabel(__('filament-actions::delete.single.modal.actions.delete.label'))
+            ->modalCancelActionLabel(__('filament-actions::modal.actions.cancel.label'))
             ->action(function (array $arguments): void {
                 $taskId = filter_var($arguments['taskId'] ?? null, FILTER_VALIDATE_INT);
 
@@ -459,7 +502,7 @@ class ListTugas extends ListRecords
 
         $this->selectedTaskId = $task->id;
         $this->editingSubmission = false;
-        $this->submissionFile = null;
+        $this->submissionForm->fill();
         $this->resetValidation();
     }
 
@@ -467,11 +510,15 @@ class ListTugas extends ListRecords
     {
         $task = $this->findTaskForCurrentStudent($taskId);
         $this->authorizeStudentSubmissionAccess($task);
-        abort_unless($task->pengumpulanTugas()->where('nim', $this->currentStudentNim())->exists(), 404);
+        $submission = $task->pengumpulanTugas()->where('nim', $this->currentStudentNim())->first();
+        abort_unless($submission, 404);
 
         $this->selectedTaskId = $task->id;
         $this->editingSubmission = true;
-        $this->submissionFile = null;
+        if (! Storage::disk('local')->exists($submission->file_tugas)) {
+            Notification::make()->title('Berkas sebelumnya tidak ditemukan. Silakan unggah kembali.')->warning()->send();
+        }
+        $this->submissionForm->fill(['file' => $submission->file_tugas]);
         $this->resetValidation();
     }
 
@@ -482,11 +529,31 @@ class ListTugas extends ListRecords
         $task = $this->findTaskForCurrentStudent($this->selectedTaskId);
         $this->authorizeStudentSubmissionAccess($task);
 
-        $validated = $this->validate([
-            'submissionFile' => ['required', 'file', 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar', 'max:10240'],
-        ]);
+        $validated = $this->submissionForm->getState();
+        $file = $validated['file'];
 
-        $filePath = $validated['submissionFile']->store("pengumpulan-tugas/{$nim}", 'local');
+        if (is_string($file)) {
+            DB::transaction(function () use ($task, $nim, $file): void {
+                $task = Tugas::query()->lockForUpdate()->findOrFail($task->id);
+                $this->ensureStudentTaskClass($task);
+                $this->authorizeStudentSubmissionAccess($task);
+                $submission = $task->pengumpulanTugas()->where('nim', $nim)->first();
+                if (! $this->editingSubmission || ! $submission || $submission->file_tugas !== $file || ! Storage::disk('local')->exists($file)) {
+                    throw ValidationException::withMessages(['submissionData.file' => 'Berkas pengumpulan tidak ditemukan atau telah berubah.']);
+                }
+            });
+
+            $this->closeSubmissionForm();
+            Notification::make()->title('Pengumpulan tidak berubah')->success()->send();
+
+            return;
+        }
+
+        Validator::make(['submissionData' => ['file' => $file]], [
+            'submissionData.file' => ['required', 'file', 'mimes:pdf,doc,docx,ppt,pptx,xls,xlsx,zip,rar', 'max:10240'],
+        ])->validate();
+        abort_unless($file instanceof TemporaryUploadedFile, 422);
+        $filePath = $file->store("pengumpulan-tugas/{$nim}", 'local');
         if (! $filePath) {
             throw new RuntimeException('File tugas gagal disimpan.');
         }
@@ -499,10 +566,10 @@ class ListTugas extends ListRecords
                 $submission = $task->pengumpulanTugas()->where('nim', $nim)->first();
 
                 if ($this->editingSubmission && ! $submission) {
-                    throw ValidationException::withMessages(['submissionFile' => 'Pengumpulan tidak ditemukan.']);
+                    throw ValidationException::withMessages(['submissionData.file' => 'Pengumpulan tidak ditemukan.']);
                 }
                 if (! $this->editingSubmission && $submission) {
-                    throw ValidationException::withMessages(['submissionFile' => 'Tugas ini sudah dikumpulkan.']);
+                    throw ValidationException::withMessages(['submissionData.file' => 'Tugas ini sudah dikumpulkan.']);
                 }
 
                 $oldPath = $submission?->file_tugas;
@@ -542,7 +609,7 @@ class ListTugas extends ListRecords
     {
         $this->selectedTaskId = null;
         $this->editingSubmission = false;
-        $this->submissionFile = null;
+        $this->submissionForm->fill();
         $this->resetValidation();
     }
 
@@ -570,17 +637,44 @@ class ListTugas extends ListRecords
         return Storage::disk('local')->download($submission->file_tugas);
     }
 
+    public function showSubmission(int $submissionId): void
+    {
+        $this->viewingSubmissionId = $submissionId;
+        $this->viewingSubmission;
+    }
+
+    public function closeSubmission(): void
+    {
+        $this->viewingSubmissionId = null;
+    }
+
+    public function getViewingSubmissionProperty(): ?PengumpulanTugas
+    {
+        if (! $this->viewingSubmissionId) {
+            return null;
+        }
+
+        $submission = PengumpulanTugas::query()
+            ->where('nim', $this->currentStudentNim())
+            ->find($this->viewingSubmissionId);
+        abort_unless($submission, 404);
+        $task = $this->findTaskForCurrentStudent($submission->id_tugas);
+        $this->authorizeStudentSubmissionAccess($task);
+
+        return $submission;
+    }
+
     public function confirmDeleteSubmissionAction(): Action
     {
         return Action::make('confirmDeleteSubmission')
-            ->label('Hapus')
+            ->label(__('filament-actions::delete.single.label'))
             ->color('danger')
             ->icon('heroicon-o-trash')
             ->requiresConfirmation()
-            ->modalHeading('Hapus Pengumpulan')
-            ->modalDescription('Berkas yang telah dikumpulkan akan dihapus.')
-            ->modalSubmitActionLabel('Hapus Pengumpulan')
-            ->modalCancelActionLabel('Batal')
+            ->modalHeading(__('filament-actions::delete.single.modal.heading', ['label' => 'Tugas']))
+            ->modalDescription('The submitted file will also be deleted. This action cannot be undone.')
+            ->modalSubmitActionLabel(__('filament-actions::delete.single.modal.actions.delete.label'))
+            ->modalCancelActionLabel(__('filament-actions::modal.actions.cancel.label'))
             ->action(function (array $arguments): void {
                 $submissionId = filter_var($arguments['submissionId'] ?? null, FILTER_VALIDATE_INT);
                 abort_unless($submissionId !== false && $submissionId > 0, 404);
@@ -625,12 +719,8 @@ class ListTugas extends ListRecords
 
     protected function authorizeStudentSubmissionAccess(Tugas $task): void
     {
-        $nim = $this->currentStudentNim();
-        abort_unless(
-            ! now()->greaterThan($task->deadline) || IzinPengumpulanTugas::query()->where('id_tugas', $task->id)->where('nim', $nim)->exists(),
-            403,
-            'Tenggat telah berakhir. Minta izin kepada dosen untuk mengakses pengumpulan.'
-        );
+        $this->currentStudentNim();
+        app(StudentSubmissionAccess::class)->authorize(Auth::guard('mahasiswa')->user(), $task);
     }
 
     protected function ensureStudentTaskClass(Tugas $task): void

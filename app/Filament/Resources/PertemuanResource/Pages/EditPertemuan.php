@@ -14,7 +14,8 @@ class EditPertemuan extends EditRecord
     {
         return [
             Actions\DeleteAction::make()
-                ->modalDescription('Menghapus pertemuan juga menghapus seluruh absensi mahasiswa pada pertemuan ini.'),
+                ->modalDescription('Deleting this meeting will also delete all associated student attendance records.')
+                ->label('Delete Pertemuan'),
         ];
     }
 }

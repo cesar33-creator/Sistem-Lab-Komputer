@@ -147,6 +147,9 @@ class TugasPanelTest extends TestCase
         Livewire::test(ListTugas::class)
             ->call('editTask', $taskId)
             ->assertSee('Edit Tugas')
+            ->assertSee('Save changes')
+            ->assertSee('Cancel')
+            ->assertSeeHtml('wire:click.self="cancelEditTask"')
             ->set('editJudulTugas', 'Judul Diperbarui')
             ->set('editDeadlineTugas', now()->addDays(3)->toDateString())
             ->call('updateTask')
@@ -239,6 +242,8 @@ class TugasPanelTest extends TestCase
         $component = Livewire::test(ListTugas::class)
             ->call('showSubmissions', $taskId)
             ->assertSee('Pengumpulan: Laporan')
+            ->assertSeeHtml('wire:click.self="closeSubmissions"')
+            ->assertSeeHtml('aria-label="Tutup pengumpulan"')
             ->assertSee('Mahasiswa')
             ->assertSee('456')
             ->assertSee('Terlambat')
@@ -248,8 +253,8 @@ class TugasPanelTest extends TestCase
         $component->call('closeSubmissions')
             ->mountAction('confirmDeleteTask', ['taskId' => $taskId])
             ->assertActionMounted('confirmDeleteTask')
-            ->assertSee('Hapus Tugas')
-            ->assertSee('Semua pengumpulan dan berkas mahasiswa untuk tugas ini juga akan dihapus.')
+            ->assertSee('Delete Tugas')
+            ->assertSee('Deleting this task will also delete all student submissions and files. This action cannot be undone.')
             ->callMountedAction()
             ->assertSee('Belum ada tugas yang diterbitkan.');
 
@@ -311,7 +316,11 @@ class TugasPanelTest extends TestCase
         Livewire::test(ListTugas::class)
             ->assertSeeHtml('<span class="text-sm text-gray-500 dark:text-gray-400">Pilih filter untuk melihat tugas yang belum atau sudah dikumpul</span>')
             ->call('openSubmissionForm', $taskId)
-            ->set('submissionFile', UploadedFile::fake()->create('awal.pdf', 20, 'application/pdf'))
+            ->assertSee('Cancel')->assertSee('Submit')
+            ->assertSeeHtml('wire:click.self="closeSubmissionForm"')
+            ->assertSeeHtml('aria-label="Close submission form"')
+            ->assertSeeHtml('fi-fo-file-upload')
+            ->set('submissionData.file', [UploadedFile::fake()->create('awal.pdf', 20, 'application/pdf')])
             ->call('submitTask')->assertHasNoErrors();
         $submission = PengumpulanTugas::query()->where('id_tugas', $taskId)->firstOrFail();
         $original = $submission->file_tugas;
@@ -319,9 +328,20 @@ class TugasPanelTest extends TestCase
 
         Livewire::test(ListTugas::class)
             ->assertSee('Lihat Pengumpulan')->assertSee('Edit')
+            ->assertSee('Delete')
+            ->call('showSubmission', $submission->id)
+            ->assertSee('Hasil Pengumpulan')
+            ->assertSeeHtml('wire:click.self="closeSubmission"')
+            ->assertSeeHtml('aria-label="Close submission preview"')
+            ->assertSeeHtml('title="Pratinjau pengumpulan PDF"')
             ->call('downloadSubmission', $submission->id)->assertFileDownloaded()
+            ->call('closeSubmission')
             ->call('editSubmission', $taskId)
-            ->set('submissionFile', UploadedFile::fake()->create('baru.pdf', 20, 'application/pdf'))
+            ->assertSee('Cancel')->assertSee('Save changes')
+            ->assertSeeHtml('wire:click.self="closeSubmissionForm"')
+            ->assertSeeHtml('aria-label="Close submission form"')
+            ->assertSeeHtml('fi-fo-file-upload')
+            ->set('submissionData.file', [UploadedFile::fake()->create('baru.pdf', 20, 'application/pdf')])
             ->call('submitTask')->assertHasNoErrors();
         $submission->refresh();
         $this->assertNotSame($original, $submission->file_tugas);
@@ -331,6 +351,9 @@ class TugasPanelTest extends TestCase
 
         Livewire::test(ListTugas::class)
             ->mountAction('confirmDeleteSubmission', ['submissionId' => $submission->id])
+            ->assertSee('Delete Submission')
+            ->assertSee('The submitted file will also be deleted. This action cannot be undone.')
+            ->assertSee('Cancel')
             ->callMountedAction()->assertHasNoErrors();
         $this->assertDatabaseMissing('pengumpulan_tugas', ['id' => $submission->id]);
         Storage::disk('local')->assertMissing($submission->file_tugas);
@@ -350,15 +373,159 @@ class TugasPanelTest extends TestCase
         Livewire::test(ListTugas::class)->call('openSubmissionForm', $taskId)->assertForbidden();
         Livewire::test(ListTugas::class)->call('editSubmission', $taskId)->assertForbidden();
         Livewire::test(ListTugas::class)->call('downloadSubmission', $submissionId)->assertForbidden();
+        Livewire::test(ListTugas::class)->call('showSubmission', $submissionId)->assertForbidden();
         Livewire::test(ListTugas::class)
             ->set('selectedTaskId', $taskId)->set('editingSubmission', true)
-            ->set('submissionFile', UploadedFile::fake()->create('baru.pdf', 20, 'application/pdf'))
+            ->set('submissionData.file', [UploadedFile::fake()->create('baru.pdf', 20, 'application/pdf')])
             ->call('submitTask')->assertForbidden();
         Livewire::test(ListTugas::class)
             ->mountAction('confirmDeleteSubmission', ['submissionId' => $submissionId])
             ->call('callMountedAction')->assertForbidden();
         $this->assertDatabaseHas('pengumpulan_tugas', ['id' => $submissionId]);
         Storage::disk('local')->assertExists('pengumpulan-tugas/456/laporan.pdf');
+    }
+
+    public function test_filament_submission_upload_validates_file_and_resets_when_closed(): void
+    {
+        Storage::fake('local');
+        Filament::setCurrentPanel(Filament::getPanel('mahasiswa'));
+        $this->actingAs(Mahasiswa::findOrFail('456'), 'mahasiswa');
+        $taskId = $this->createTask('123');
+
+        $page = Livewire::test(ListTugas::class)
+            ->call('openSubmissionForm', $taskId)
+            ->call('submitTask')->assertHasErrors(['submissionData.file' => 'required'])
+            ->set('submissionData.file', [UploadedFile::fake()->create('gambar.png', 20, 'image/png')])
+            ->call('submitTask')->assertHasErrors(['submissionData.file' => 'mimes'])
+            ->set('submissionData.file', [UploadedFile::fake()->create('besar.pdf', 10241, 'application/pdf')])
+            ->call('submitTask')->assertHasErrors(['submissionData.file']);
+
+        $page->call('closeSubmissionForm')->assertSet('selectedTaskId', null)
+            ->call('openSubmissionForm', $taskId)
+            ->call('submitTask')->assertHasErrors(['submissionData.file' => 'required']);
+        $this->assertDatabaseCount('pengumpulan_tugas', 0);
+    }
+
+    public function test_edit_displays_existing_file_and_saving_without_replacement_keeps_submission_unchanged(): void
+    {
+        Storage::fake('local');
+        Filament::setCurrentPanel(Filament::getPanel('mahasiswa'));
+        $this->actingAs(Mahasiswa::findOrFail('456'), 'mahasiswa');
+        $taskId = $this->createTask('123');
+        $submissionId = $this->createSubmission($taskId);
+        $path = 'pengumpulan-tugas/456/laporan.pdf';
+        Storage::disk('local')->put($path, '%PDF-1.4');
+        $before = PengumpulanTugas::findOrFail($submissionId);
+
+        $page = Livewire::test(ListTugas::class)->call('editSubmission', $taskId);
+        $this->assertSame([$path], array_values($page->get('submissionData.file')));
+        $files = $page->instance()->getFormUploadedFiles('submissionData.file');
+        $this->assertSame('laporan.pdf', array_values($files)[0]['name']);
+        $this->assertNull(array_values($files)[0]['url']);
+
+        $page->call('submitTask')->assertHasNoErrors()->assertSet('selectedTaskId', null);
+        $after = PengumpulanTugas::findOrFail($submissionId);
+        $this->assertSame($path, $after->file_tugas);
+        $this->assertSame($before->tanggal_kumpul->toDateTimeString(), $after->tanggal_kumpul->toDateTimeString());
+        $this->assertSame($before->status_pengumpulan, $after->status_pengumpulan);
+        Storage::disk('local')->assertExists($path);
+    }
+
+    public function test_edit_cannot_retain_another_file_or_save_a_removed_file(): void
+    {
+        Storage::fake('local');
+        Filament::setCurrentPanel(Filament::getPanel('mahasiswa'));
+        $this->actingAs(Mahasiswa::findOrFail('456'), 'mahasiswa');
+        $taskId = $this->createTask('123');
+        $submissionId = $this->createSubmission($taskId);
+        $path = 'pengumpulan-tugas/456/laporan.pdf';
+        Storage::disk('local')->put($path, 'old');
+        Storage::disk('local')->put('pengumpulan-tugas/other/file.pdf', 'other');
+
+        Livewire::test(ListTugas::class)->call('editSubmission', $taskId)
+            ->set('submissionData.file', ['pengumpulan-tugas/other/file.pdf'])
+            ->call('submitTask')->assertHasErrors(['submissionData.file']);
+
+        Livewire::test(ListTugas::class)->call('editSubmission', $taskId)
+            ->set('submissionData.file', [])
+            ->call('submitTask')->assertHasErrors(['submissionData.file' => 'required']);
+
+        $this->assertDatabaseHas('pengumpulan_tugas', ['id' => $submissionId, 'file_tugas' => $path]);
+        Storage::disk('local')->assertExists($path);
+    }
+
+    public function test_existing_file_cannot_be_kept_when_late_permission_is_revoked(): void
+    {
+        Storage::fake('local');
+        Filament::setCurrentPanel(Filament::getPanel('mahasiswa'));
+        $this->actingAs(Mahasiswa::findOrFail('456'), 'mahasiswa');
+        $taskId = $this->createTask('123');
+        $submissionId = $this->createSubmission($taskId);
+        $path = 'pengumpulan-tugas/456/laporan.pdf';
+        Storage::disk('local')->put($path, 'old');
+        DB::table('tugas')->where('id', $taskId)->update(['deadline' => now()->subDay()]);
+        DB::table('izin_pengumpulan_tugas')->insert(['id_tugas' => $taskId, 'nim' => '456']);
+        $page = Livewire::test(ListTugas::class)->call('editSubmission', $taskId);
+
+        DB::table('izin_pengumpulan_tugas')->where('id_tugas', $taskId)->delete();
+        $page->call('submitTask')->assertForbidden();
+        $this->assertDatabaseHas('pengumpulan_tugas', ['id' => $submissionId, 'file_tugas' => $path]);
+        Storage::disk('local')->assertExists($path);
+    }
+
+    public function test_student_pdf_preview_checks_owner_class_deadline_and_permission(): void
+    {
+        Storage::fake('local');
+        $taskId = $this->createTask('123');
+        $submissionId = $this->createSubmission($taskId);
+        Storage::disk('local')->put('pengumpulan-tugas/456/laporan.pdf', "%PDF-1.4\n%%EOF");
+        $url = route('mahasiswa.pengumpulan.preview', $submissionId);
+
+        $this->get($url)->assertRedirect(route('login'));
+        Filament::setCurrentPanel(Filament::getPanel('mahasiswa'));
+        $this->actingAs(Mahasiswa::findOrFail('456'), 'mahasiswa');
+        $this->get($url)->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Cache-Control', 'no-store, private');
+
+        DB::table('mahasiswas')->insert(['nim' => '789', 'nama_lengkap' => 'Mahasiswa Lain', 'id_kelas' => 1]);
+        $this->actingAs(Mahasiswa::findOrFail('789'), 'mahasiswa');
+        $this->get($url)->assertNotFound();
+        Livewire::test(ListTugas::class)->call('showSubmission', $submissionId)->assertNotFound();
+
+        $this->actingAs(Mahasiswa::findOrFail('456'), 'mahasiswa');
+        DB::table('tugas')->where('id', $taskId)->update(['id_kelas' => 2]);
+        $this->get($url)->assertNotFound();
+        DB::table('tugas')->where('id', $taskId)->update(['id_kelas' => 1, 'deadline' => now()->subSecond()]);
+        $this->get($url)->assertForbidden();
+        DB::table('izin_pengumpulan_tugas')->insert(['id_tugas' => $taskId, 'nim' => '456']);
+        $this->get($url)->assertOk();
+        DB::table('izin_pengumpulan_tugas')->where('id_tugas', $taskId)->delete();
+        $this->get($url)->assertForbidden();
+    }
+
+    public function test_non_pdf_submission_offers_download_without_preview(): void
+    {
+        Storage::fake('local');
+        Filament::setCurrentPanel(Filament::getPanel('mahasiswa'));
+        $this->actingAs(Mahasiswa::findOrFail('456'), 'mahasiswa');
+        $taskId = $this->createTask('123');
+        $submissionId = $this->createSubmission($taskId);
+        DB::table('pengumpulan_tugas')->where('id', $submissionId)->update(['file_tugas' => 'pengumpulan-tugas/456/laporan.docx']);
+        Storage::disk('local')->put('pengumpulan-tugas/456/laporan.docx', 'document');
+
+        Livewire::test(ListTugas::class)
+            ->call('showSubmission', $submissionId)
+            ->assertSee('Pratinjau tersedia untuk PDF')
+            ->assertDontSeeHtml('title="Pratinjau pengumpulan PDF"')
+            ->call('downloadSubmission', $submissionId)->assertFileDownloaded('laporan.docx');
+        $this->get(route('mahasiswa.pengumpulan.preview', $submissionId))->assertStatus(415);
+        Storage::disk('local')->put('pengumpulan-tugas/456/laporan.pdf', 'not a pdf');
+        DB::table('pengumpulan_tugas')->where('id', $submissionId)->update(['file_tugas' => 'pengumpulan-tugas/456/laporan.pdf']);
+        $this->get(route('mahasiswa.pengumpulan.preview', $submissionId))->assertStatus(415);
+        Storage::disk('local')->delete('pengumpulan-tugas/456/laporan.pdf');
+        $this->get(route('mahasiswa.pengumpulan.preview', $submissionId))->assertNotFound();
     }
 
     public function test_permission_allows_late_upload_and_edits_until_revoked(): void
@@ -371,20 +538,20 @@ class TugasPanelTest extends TestCase
         DB::table('izin_pengumpulan_tugas')->insert(['id_tugas' => $taskId, 'nim' => '456']);
         Livewire::test(ListTugas::class)
             ->call('openSubmissionForm', $taskId)
-            ->set('submissionFile', UploadedFile::fake()->create('awal.pdf', 20, 'application/pdf'))
+            ->set('submissionData.file', [UploadedFile::fake()->create('awal.pdf', 20, 'application/pdf')])
             ->call('submitTask')->assertHasNoErrors();
         $submission = PengumpulanTugas::query()->where('id_tugas', $taskId)->firstOrFail();
         $this->assertSame('Terlambat', $submission->status_pengumpulan);
         Livewire::test(ListTugas::class)
             ->call('downloadSubmission', $submission->id)->assertFileDownloaded()
             ->call('editSubmission', $taskId)
-            ->set('submissionFile', UploadedFile::fake()->create('revisi.pdf', 20, 'application/pdf'))
+            ->set('submissionData.file', [UploadedFile::fake()->create('revisi.pdf', 20, 'application/pdf')])
             ->call('submitTask')->assertHasNoErrors();
         $submission->refresh();
         $this->assertSame('Terlambat', $submission->status_pengumpulan);
         $component = Livewire::test(ListTugas::class)->call('editSubmission', $taskId);
         DB::table('izin_pengumpulan_tugas')->where('id_tugas', $taskId)->delete();
-        $component->set('submissionFile', UploadedFile::fake()->create('baru.pdf', 20, 'application/pdf'))
+        $component->set('submissionData.file', [UploadedFile::fake()->create('baru.pdf', 20, 'application/pdf')])
             ->call('submitTask')->assertForbidden();
         $this->assertDatabaseHas('pengumpulan_tugas', ['id' => $submission->id, 'file_tugas' => $submission->file_tugas]);
     }
@@ -424,7 +591,7 @@ class TugasPanelTest extends TestCase
         $this->actingAs(Mahasiswa::findOrFail('456'), 'mahasiswa');
         Livewire::test(ListTugas::class)
             ->call('openSubmissionForm', $taskId)
-            ->set('submissionFile', UploadedFile::fake()->create('laporan.pdf', 20, 'application/pdf'))
+            ->set('submissionData.file', [UploadedFile::fake()->create('laporan.pdf', 20, 'application/pdf')])
             ->call('submitTask')->assertHasNoErrors();
         $submission = PengumpulanTugas::query()->where('id_tugas', $taskId)->firstOrFail();
         Filament::setCurrentPanel(Filament::getPanel('dosen'));

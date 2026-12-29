@@ -10,6 +10,8 @@ use App\Models\Dosen;
 use App\Models\Kelas;
 use App\Models\User;
 use Filament\Facades\Filament;
+use Filament\Resources\Pages\CreateRecord;
+use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -55,7 +57,8 @@ class KelasAdminTest extends TestCase
         $this->assertTrue(KelasResource::shouldRegisterNavigation());
         Livewire::test(CreateKelas::class)
             ->fillForm(['nama_kelas' => 'Reguler A', 'id_prodi' => 1])
-            ->call('create')->assertHasNoFormErrors();
+            ->call('create')->assertHasNoFormErrors()
+            ->assertRedirect(route('filament.admin.resources.kelas.index'));
         $kelas = Kelas::query()->sole();
 
         Livewire::test(ListKelas::class)
@@ -72,6 +75,47 @@ class KelasAdminTest extends TestCase
         $this->assertDatabaseMissing('kelas', ['id' => $kelas->id]);
     }
 
+    public function test_admin_resource_pages_have_cancel_and_create_redirects(): void
+    {
+        $kelas = Kelas::create(['nama_kelas' => 'Reguler A', 'id_prodi' => 1]);
+        foreach (['/admin/kelas/create', "/admin/kelas/{$kelas->id}/edit"] as $path) {
+            $response = $this->get($path)->assertOk();
+            $document = new \DOMDocument;
+            $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new \DOMXPath($document);
+            $actions = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " fi-form-actions ")]');
+            $this->assertCount(1, $actions, $path);
+            $this->assertStringContainsString('Cancel', $actions->item(0)->textContent, $path);
+            $this->assertStringNotContainsString('Back', $actions->item(0)->textContent, $path);
+            $submitButtons = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " fi-form-actions ")]//button[@type="submit"]');
+            $this->assertGreaterThanOrEqual(1, $submitButtons->length, $path);
+        }
+
+        foreach (Filament::getPanel('admin')->getResources() as $resource) {
+            if (! $resource::hasPage('index') || ! $resource::canViewAny()) {
+                continue;
+            }
+
+            foreach ($resource::getPages() as $page) {
+                $class = $page->getPage();
+                if (! is_subclass_of($class, CreateRecord::class) && ! is_subclass_of($class, EditRecord::class)) {
+                    continue;
+                }
+
+                $getActions = new \ReflectionMethod($class, 'getFormActions');
+                $getActions->setAccessible(true);
+                $actions = collect($getActions->invoke(app($class)));
+                $this->assertFalse($actions->contains(fn ($action) => $action->getName() === 'backToList'), $class);
+
+                if (is_subclass_of($class, CreateRecord::class)) {
+                    $redirect = new \ReflectionMethod($class, 'getRedirectUrl');
+                    $redirect->setAccessible(true);
+                    $this->assertSame($resource::getUrl('index'), $redirect->invoke(app($class)), $class);
+                }
+            }
+        }
+    }
+
     public function test_class_fields_are_validated(): void
     {
         Livewire::test(CreateKelas::class)->fillForm(['nama_kelas' => '', 'id_prodi' => null])
@@ -79,6 +123,16 @@ class KelasAdminTest extends TestCase
         Livewire::test(CreateKelas::class)->fillForm(['nama_kelas' => str_repeat('a', 256), 'id_prodi' => 99])
             ->call('create')->assertHasFormErrors(['nama_kelas', 'id_prodi']);
         $this->assertDatabaseCount('kelas', 0);
+    }
+
+    public function test_create_another_keeps_form_open(): void
+    {
+        Livewire::test(CreateKelas::class)
+            ->fillForm(['nama_kelas' => 'Reguler A', 'id_prodi' => 1])
+            ->call('createAnother')
+            ->assertHasNoFormErrors()
+            ->assertNoRedirect();
+        $this->assertDatabaseHas('kelas', ['nama_kelas' => 'Reguler A', 'id_prodi' => 1]);
     }
 
     public function test_renaming_class_updates_matching_schedule_names_but_preserves_custom_names(): void

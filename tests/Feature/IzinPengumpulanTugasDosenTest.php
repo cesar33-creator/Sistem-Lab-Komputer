@@ -110,6 +110,48 @@ class IzinPengumpulanTugasDosenTest extends TestCase
         $this->assertDatabaseHas('izin_pengumpulan_tugas', ['id_tugas' => 1, 'nim' => '002']);
     }
 
+    public function test_permission_controls_follow_submission_and_preserve_permission_when_submission_is_removed(): void
+    {
+        $page = Livewire::test(PermissionTestPage::class)
+            ->call('showSubmissions', 1)
+            ->assertSeeHtml('aria-label="Berikan izin Belum Mengumpulkan"')
+            ->assertSeeHtml('aria-label="Berikan izin Sudah Mengumpulkan"');
+
+        $this->assertSame(['001'], $page->instance()->permissionStudents->pluck('nim')->all());
+        $this->assertSame(1, substr_count($page->html(), 'aria-label="Berikan izin Sudah Mengumpulkan"'));
+
+        $page->callAction('grantSubmissionPermission', arguments: ['taskId' => 1, 'nim' => '002'])
+            ->assertSeeHtml('aria-label="Cabut izin Sudah Mengumpulkan"');
+        $this->assertDatabaseHas('izin_pengumpulan_tugas', ['id_tugas' => 1, 'nim' => '002']);
+
+        $page->callAction('revokeSubmissionPermission', arguments: ['taskId' => 1, 'nim' => '002'])
+            ->assertSeeHtml('aria-label="Berikan izin Sudah Mengumpulkan"')
+            ->callAction('grantSubmissionPermission', arguments: ['taskId' => 1, 'nim' => '002']);
+
+        DB::table('pengumpulan_tugas')->where('id_tugas', 1)->where('nim', '002')->delete();
+        $page->call('$refresh')->assertSeeHtml('aria-label="Cabut izin Sudah Mengumpulkan"');
+        $this->assertEqualsCanonicalizing(['001', '002'], $page->instance()->permissionStudents->pluck('nim')->all());
+        $this->assertDatabaseHas('izin_pengumpulan_tugas', ['id_tugas' => 1, 'nim' => '002']);
+
+        $page->callAction('revokeSubmissionPermission', arguments: ['taskId' => 1, 'nim' => '002'])
+            ->assertSeeHtml('aria-label="Berikan izin Sudah Mengumpulkan"');
+        $this->assertDatabaseMissing('izin_pengumpulan_tugas', ['id_tugas' => 1, 'nim' => '002']);
+    }
+
+    public function test_submission_from_a_student_in_another_class_has_no_permission_control(): void
+    {
+        DB::table('pengumpulan_tugas')->insert([
+            'id_tugas' => 1, 'nim' => '003', 'tanggal_kumpul' => now(), 'file_tugas' => 'b.pdf', 'status_pengumpulan' => 'Terlambat',
+        ]);
+
+        Livewire::test(PermissionTestPage::class)
+            ->call('showSubmissions', 1)
+            ->assertSee('Kelas Lain')
+            ->assertSeeHtml('aria-label="Unduh pengumpulan 003"')
+            ->assertDontSeeHtml('aria-label="Berikan izin Kelas Lain"')
+            ->assertDontSeeHtml('aria-label="Cabut izin Kelas Lain"');
+    }
+
     public function test_instructor_cannot_grant_or_revoke_for_a_student_outside_the_class(): void
     {
         Livewire::test(PermissionTestPage::class)

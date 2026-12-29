@@ -18,7 +18,8 @@ class EditJadwalLab extends EditRecord
         }
 
         return [
-            Actions\DeleteAction::make(),
+            Actions\DeleteAction::make()
+                ->label('Delete Jadwal Lab'),
         ];
     }
 }

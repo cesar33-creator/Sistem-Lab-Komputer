@@ -11,6 +11,8 @@
 
 Admin dapat menambah dan mengubah nama kelas serta program studinya melalui menu Kelas. Saat nama kelas diubah, nama pada jadwal yang masih sama dengan nama lama ikut diperbarui; nama jadwal khusus tidak diubah. Kelas tidak dapat dihapus selama masih digunakan oleh mahasiswa, jadwal, nilai, modul, atau tugas.
 
+Setelah menyimpan data baru dengan tombol buat di panel admin, admin kembali ke daftar; pilihan “buat dan tambah lagi” tetap membuka formulir baru.
+
 Panel dosen menyediakan input nilai untuk mahasiswa dalam kelas dan mata kuliah yang ada di jadwal dosen, termasuk mahasiswa dari program studi yang berbeda. Kepesertaan ditentukan berdasarkan kelas mahasiswa; sistem belum mencatat pendaftaran mata kuliah per mahasiswa. Jalankan `php artisan migrate` untuk menambahkan kolom nilai modul serta keterkaitan mahasiswa, kelas, dan mata kuliah. Data nilai lama yang belum memiliki keterkaitan tersebut tetap tersimpan dan tidak otomatis dimasukkan ke kelas tertentu.
 
 Nilai akhir dihitung dari modul 20%, tugas 20%, UTS 30%, dan UAS 30%. Batas grade adalah A ≥ 85, B ≥ 80, C ≥ 65, D ≥ 50, dan E < 50; grade C atau lebih tinggi dinyatakan lulus. Ringkasan hanya menghitung mahasiswa yang keempat nilainya lengkap. PDF mencerminkan isi formulir saat diekspor, termasuk perubahan yang belum disimpan.
@@ -31,7 +33,11 @@ Dashboard dosen menampilkan jadwal berdasarkan hari dalam jadwal lab dan menghit
 
 Dosen dapat memperbarui nama, program studi, dan foto melalui Edit Biodata. NIDN ditampilkan tetapi tidak dapat diubah karena merupakan identitas akun. Foto disimpan pada disk privat dan hanya disajikan ke akun dosen yang bersangkutan; jalankan migrasi untuk menambahkan kolom foto.
 
-Dosen dapat memberi dan mencabut izin pengumpulan setelah tenggat untuk tiap mahasiswa melalui daftar pengumpulan tugas. Mahasiswa dapat mengunggah, melihat, mengganti, atau menghapus pengumpulannya sampai tenggat; setelah itu tindakan tersebut memerlukan izin dosen. Izin tetap berlaku sampai dicabut, dan pengumpulan atau perubahan setelah tenggat berstatus terlambat. Ketika kelas atau mata kuliah tugas diubah, izin sebelumnya dihapus. Jalankan migrasi untuk menambahkan penyimpanan izin.
+Dosen dapat memberi dan mencabut izin pengumpulan setelah tenggat untuk tiap mahasiswa melalui daftar pengumpulan tugas. Izin mahasiswa yang sudah mengumpulkan diatur pada baris pengumpulannya, sedangkan mahasiswa yang belum mengumpulkan tercantum pada daftar izin di bawahnya. Mahasiswa dapat mengunggah, melihat, mengganti, atau menghapus pengumpulannya sampai tenggat; setelah itu tindakan tersebut memerlukan izin dosen. Izin tetap berlaku sampai dicabut, dan pengumpulan atau perubahan setelah tenggat berstatus terlambat. Ketika kelas atau mata kuliah tugas diubah, izin sebelumnya dihapus. Jalankan migrasi untuk menambahkan penyimpanan izin.
+
+Mahasiswa dapat melihat pratinjau PDF pengumpulannya melalui browser yang mendukung PDF, atau mengunduh pengumpulan dalam format apa pun. Akses pratinjau mengikuti aturan kelas, kepemilikan, dan izin setelah tenggat yang sama dengan pengunduhan.
+
+Saat mengedit pengumpulan, kolom unggah menampilkan berkas yang sudah tersimpan. Menyimpan tanpa mengganti berkas mempertahankan waktu dan status pengumpulan sebelumnya.
 
 Admin dapat memperbarui nama, email, dan foto melalui Edit Biodata. Email baru digunakan untuk masuk ke panel admin. Foto bersifat privat; jalankan migrasi untuk menambahkan kolom foto admin.
 

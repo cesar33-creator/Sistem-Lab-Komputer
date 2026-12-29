@@ -336,9 +336,9 @@ $lastPage = $paginator->lastPage();
                                                 color="danger"
                                                 icon="heroicon-m-trash"
                                                 size="sm"
-                                                wire:click="hapusRecord(' {{ $mhs->getKey() }}')"
-                                            wire:confirm="Hapus data {{ $mhs->nama_lengkap }}?">
-                                            Delete
+                                                wire:click="mountAction('deleteMahasiswa', {{ \Illuminate\Support\Js::from(['key' => $mhs->getKey()]) }})"
+                                            >
+                                                Delete
                                             </x-filament::link>
                                             @endif
                                         </div>
@@ -396,4 +396,5 @@ $lastPage = $paginator->lastPage();
         </div>
 
     </div>
+    <x-filament-actions::modals />
 </x-filament-panels::page>

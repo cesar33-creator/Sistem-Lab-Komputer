@@ -4,7 +4,7 @@ namespace App\Filament\Resources\ProgramStudiResource\Pages;
 
 use App\Filament\Resources\ProgramStudiResource;
 use Filament\Actions;
-use Filament\Resources\Pages\CreateRecord;
+use App\Filament\Resources\Pages\CreateRecord;
 
 class CreateProgramStudi extends CreateRecord
 {

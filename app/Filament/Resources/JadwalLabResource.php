@@ -219,11 +219,13 @@ class JadwalLabResource extends Resource
             ->filters([])
             ->actions($panel === 'admin' ? [
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->modalHeading('Delete Jadwal Lab'),
             ] : [])
             ->bulkActions($panel === 'admin' ? [
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->modalHeading('Delete Jadwal Lab'),
                 ]),
             ] : []);
     }

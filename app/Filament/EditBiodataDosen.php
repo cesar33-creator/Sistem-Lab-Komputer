@@ -9,11 +9,25 @@ use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
+use Filament\Actions\Action;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
 
 class EditBiodataDosen extends EditBiodata
 {
+
+    protected function getSaveFormAction(): Action
+    {
+        return parent::getSaveFormAction()
+            ->label(__('filament-panels::pages/auth/edit-profile.form.actions.save.label'));
+    }
+
+    protected function getCancelFormAction(): Action
+    {
+        return parent::getCancelFormAction()
+            ->label(__('filament-panels::pages/auth/edit-profile.actions.cancel.label'));
+    }
+
     public function getSubheading(): string|Htmlable|null
     {
         return new HtmlString('<span class="text-sm text-gray-500 dark:text-gray-400">Perbarui data diri sebagai dosen pengampu</span>');

@@ -25,11 +25,11 @@
         .tugas-empty { padding: 32px 20px; border-radius: 11px; background: #fff; color: #6b7280; text-align: center; box-shadow: 0 1px 2px rgba(15, 23, 42, .12); }
         .tugas-modal-backdrop { position: fixed; z-index: 50; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(15, 23, 42, .55); }
         .tugas-modal { width: min(100%, 480px); padding: 24px; border-radius: 12px; background: #fff; box-shadow: 0 20px 50px rgba(15, 23, 42, .25); }
+        .tugas-modal.is-preview { width: min(100%, 900px); max-height: 90vh; overflow-y: auto; }
+        .tugas-preview { width: 100%; height: 55vh; border: 1px solid #d1d5db; border-radius: 8px; }
         .tugas-modal-title { margin: 0; color: #111827; font-size: 18px; font-weight: 700; }
+        .tugas-modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
         .tugas-modal-copy { margin: 6px 0 18px; color: #6b7280; font-size: 13px; }
-        .tugas-file-label { display: block; margin-bottom: 6px; color: #374151; font-size: 13px; font-weight: 600; }
-        .tugas-file-input { display: block; width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; color: #374151; font-size: 13px; }
-        .tugas-file-error { margin-top: 6px; color: #b91c1c; font-size: 12px; }
         .tugas-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
         @media (max-width: 600px) {
             .tugas-card { align-items: flex-start; flex-direction: column; gap: 12px; }
@@ -37,7 +37,7 @@
         }
         .dark .tugas-card, .dark .tugas-filter:not(.is-active), .dark .tugas-empty, .dark .tugas-action:not(.is-primary), .dark .tugas-modal { background: #111827; }
         .dark .tugas-title, .dark .tugas-action:not(.is-primary) { color: #f3f4f6; }
-        .dark .tugas-filter:not(.is-active), .dark .tugas-action:not(.is-primary), .dark .tugas-file-input { border-color: #374151; }
+        .dark .tugas-filter:not(.is-active), .dark .tugas-action:not(.is-primary) { border-color: #374151; }
         .dark .tugas-empty, .dark .tugas-modal-copy, .dark .tugas-meta { color: #9ca3af; }
     </style>
 
@@ -102,7 +102,7 @@
                         <span class="tugas-meta">Tenggat berakhir. Minta izin kepada dosen untuk mengakses pengumpulan.</span>
                     @elseif ($submission)
                         <div class="tugas-actions">
-                            <button type="button" class="tugas-action" wire:click="downloadSubmission({{ $submission->id }})">
+                            <button type="button" class="tugas-action" wire:click="showSubmission({{ $submission->id }})">
                                 Lihat Pengumpulan
                             </button>
                             <button type="button" class="tugas-action" wire:click="editSubmission({{ $task->id }})">
@@ -129,34 +129,45 @@
     </div>
 
     @if ($selectedTaskId)
-        <div class="tugas-modal-backdrop" wire:keydown.escape.window="closeSubmissionForm">
+        <div class="tugas-modal-backdrop" wire:click.self="closeSubmissionForm" wire:keydown.escape.window="closeSubmissionForm">
             <section class="tugas-modal" role="dialog" aria-modal="true" aria-labelledby="tugas-modal-title">
-                <h2 id="tugas-modal-title" class="tugas-modal-title">{{ $editingSubmission ? 'Edit Pengumpulan' : 'Kumpulkan Tugas' }}</h2>
+                <div class="tugas-modal-header">
+                    <h2 id="tugas-modal-title" class="tugas-modal-title">{{ $editingSubmission ? 'Edit Pengumpulan' : 'Kumpulkan Tugas' }}</h2>
+                    <x-filament::icon-button icon="heroicon-m-x-mark" color="gray" label="Close" aria-label="Close submission form" wire:click="closeSubmissionForm" />
+                </div>
                 <p class="tugas-modal-copy">{{ $this->selectedTask?->judul_tugas }}</p>
 
                 <form wire:submit="submitTask">
-                    <label class="tugas-file-label" for="submission-file">Pilih file tugas</label>
-                    <input
-                        id="submission-file"
-                        class="tugas-file-input"
-                        type="file"
-                        accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.rar"
-                        wire:model="submissionFile"
-                    >
-                    <p class="tugas-modal-copy">PDF, Office, atau arsip ZIP/RAR. Maksimal 10 MB.</p>
-
-                    @error('submissionFile')
-                        <p class="tugas-file-error">{{ $message }}</p>
-                    @enderror
+                    {{ $this->submissionForm }}
 
                     <div class="tugas-modal-actions">
-                        <button type="button" class="tugas-action" wire:click="closeSubmissionForm">Batal</button>
-                        <button type="submit" class="tugas-action is-primary" wire:loading.attr="disabled" wire:target="submitTask">
-                            <span wire:loading.remove wire:target="submitTask">{{ $editingSubmission ? 'Simpan Perubahan' : 'Kirim Tugas' }}</span>
-                            <span wire:loading wire:target="submitTask">Mengirim...</span>
-                        </button>
+                        <x-filament::button type="button" color="gray" wire:click="closeSubmissionForm">{{ __('filament-panels::resources/pages/edit-record.form.actions.cancel.label') }}</x-filament::button>
+                        <x-filament::button type="submit" wire:loading.attr="disabled" wire:target="submitTask">
+                            {{ $editingSubmission ? __('filament-panels::resources/pages/edit-record.form.actions.save.label') : __('filament-actions::modal.actions.submit.label') }}
+                        </x-filament::button>
                     </div>
                 </form>
+            </section>
+        </div>
+    @endif
+    @if ($viewingSubmissionId && ($viewingSubmission = $this->viewingSubmission))
+        <div class="tugas-modal-backdrop" wire:click.self="closeSubmission" wire:keydown.escape.window="closeSubmission">
+            <section class="tugas-modal is-preview" role="dialog" aria-modal="true" aria-labelledby="submission-preview-title">
+                <div class="tugas-modal-header">
+                    <h2 id="submission-preview-title" class="tugas-modal-title">Hasil Pengumpulan</h2>
+                    <x-filament::icon-button icon="heroicon-m-x-mark" color="gray" label="Close" aria-label="Close submission preview" wire:click="closeSubmission" />
+                </div>
+                <p class="tugas-modal-copy">Dikumpulkan {{ $viewingSubmission->tanggal_kumpul->locale('id')->translatedFormat('d F Y · H.i') }} · {{ $viewingSubmission->status_pengumpulan }}</p>
+                @if (strtolower(pathinfo($viewingSubmission->file_tugas, PATHINFO_EXTENSION)) === 'pdf')
+                    <iframe class="tugas-preview" title="Pratinjau pengumpulan PDF" src="{{ route('mahasiswa.pengumpulan.preview', $viewingSubmission->id) }}"></iframe>
+                    <p class="tugas-modal-copy">Jika pratinjau tidak tersedia di browser, unduh berkas untuk melihatnya.</p>
+                @else
+                    <p class="tugas-modal-copy">Pratinjau tersedia untuk PDF. Unduh berkas ini untuk melihat isinya.</p>
+                @endif
+                <div class="tugas-modal-actions">
+                    <x-filament::button type="button" color="gray" wire:click="closeSubmission">Close</x-filament::button>
+                    <x-filament::button type="button" wire:click="downloadSubmission({{ $viewingSubmission->id }})">Download</x-filament::button>
+                </div>
             </section>
         </div>
     @endif

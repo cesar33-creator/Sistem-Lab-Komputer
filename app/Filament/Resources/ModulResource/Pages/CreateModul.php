@@ -3,31 +3,17 @@
 namespace App\Filament\Resources\ModulResource\Pages;
 
 use App\Filament\Resources\ModulResource;
-use Filament\Actions\Action;
-use Filament\Resources\Pages\CreateRecord;
+use App\Filament\Resources\Pages\CreateRecord;
+use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\HtmlString;
 
 class CreateModul extends CreateRecord
 {
     protected static string $resource = ModulResource::class;
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string|Htmlable|null
     {
-        return 'Bagikan materi praktikum kepada mahasiswa di kelas yang Anda ampu.';
-    }
-
-    protected function getCreateFormAction(): Action
-    {
-        return parent::getCreateFormAction()->label('Simpan Modul');
-    }
-
-    protected function getCreateAnotherFormAction(): Action
-    {
-        return parent::getCreateAnotherFormAction()->label('Simpan dan Tambah Lagi');
-    }
-
-    protected function getCancelFormAction(): Action
-    {
-        return parent::getCancelFormAction()->label('Batal');
+        return new HtmlString('<span class="text-sm text-gray-500 dark:text-gray-400">Bagikan materi praktikum kepada mahasiswa di kelas yang Anda ampu.</span>');
     }
 
     protected function mutateFormDataBeforeCreate(array $data): array

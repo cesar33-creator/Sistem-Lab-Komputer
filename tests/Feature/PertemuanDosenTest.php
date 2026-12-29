@@ -134,12 +134,34 @@ class PertemuanDosenTest extends TestCase
     public function test_deletion_warns_about_attendance_and_preserves_other_lecturers_meetings(): void
     {
         DB::table('absensis')->insert(['id_pertemuan' => 1, 'nim' => '001']);
+        Livewire::test(ListPertemuans::class)
+            ->mountTableAction('delete', Pertemuan::findOrFail(1))
+            ->assertSee('Deleting this meeting will also delete all associated student attendance records.')
+            ->assertSee('Delete')
+            ->assertSee('Cancel')
+            ->unmountTableAction();
         Livewire::test(EditPertemuan::class, ['record' => 1])
             ->mountAction('delete')
-            ->assertSee('Menghapus pertemuan juga menghapus seluruh absensi mahasiswa pada pertemuan ini.')
+            ->assertSee('Deleting this meeting will also delete all associated student attendance records.')
+            ->assertSee('Delete')
+            ->assertSee('Cancel')
             ->callMountedAction();
         $this->assertDatabaseMissing('pertemuans', ['id' => 1]);
         $this->assertDatabaseMissing('absensis', ['id_pertemuan' => 1]);
         $this->assertDatabaseHas('pertemuans', ['id' => 2]);
+    }
+
+    public function test_bulk_delete_warning_uses_english_and_can_be_cancelled(): void
+    {
+        DB::table('absensis')->insert(['id_pertemuan' => 1, 'nim' => '001']);
+        Livewire::test(ListPertemuans::class)
+            ->mountTableBulkAction('delete', [Pertemuan::findOrFail(1)])
+            ->assertSee('Deleting the selected meetings will also delete all associated student attendance records.')
+            ->assertSee('Delete')
+            ->assertSee('Cancel')
+            ->call('unmountTableBulkAction');
+
+        $this->assertDatabaseHas('pertemuans', ['id' => 1]);
+        $this->assertDatabaseHas('absensis', ['id_pertemuan' => 1]);
     }
 }

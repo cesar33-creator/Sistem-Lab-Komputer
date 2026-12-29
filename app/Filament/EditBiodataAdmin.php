@@ -2,6 +2,7 @@
 
 namespace App\Filament;
 
+use Filament\Actions\Action;
 use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Section;
@@ -13,6 +14,18 @@ use Illuminate\Validation\Rule;
 
 class EditBiodataAdmin extends EditBiodata
 {
+    protected function getSaveFormAction(): Action
+    {
+        return parent::getSaveFormAction()
+            ->label(__('filament-panels::pages/auth/edit-profile.form.actions.save.label'));
+    }
+
+    protected function getCancelFormAction(): Action
+    {
+        return parent::getCancelFormAction()
+            ->label(__('filament-panels::pages/auth/edit-profile.actions.cancel.label'));
+    }
+
     public function getSubheading(): string|Htmlable|null
     {
         return new HtmlString('<span class="text-sm text-gray-500 dark:text-gray-400">Perbarui data diri administrator</span>');

@@ -73,8 +73,10 @@ class KelasResource extends Resource
                 //
             ])
             ->actions([
+                Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\DeleteAction::make()
+                    ->modalHeading('Delete Kelas')
                     ->before(function (Kelas $record, Tables\Actions\DeleteAction $action): void {
                         if (! static::canRemoveClass($record)) {
                             static::notifyClassInUse();

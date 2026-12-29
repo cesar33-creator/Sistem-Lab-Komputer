@@ -38,7 +38,8 @@ class EditKelas extends EditRecord
                         KelasResource::notifyClassInUse();
                         $action->halt();
                     }
-                }),
+                })
+                ->label('Delete Kelas')
         ];
     }
 }

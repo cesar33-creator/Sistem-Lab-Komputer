@@ -14,7 +14,7 @@ class EditMahasiswa extends EditRecord
     {
         return [
             Actions\DeleteAction::make()
-                ->label('Hapus Mahasiswa'),
+                ->label('Delete Mahasiswa'),
         ];
     }
 }

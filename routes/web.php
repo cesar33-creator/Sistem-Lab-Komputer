@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\UnifiedLoginController;
+use App\Http\Controllers\StudentSubmissionPreviewController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,11 @@ Route::get('/login', fn () => redirect()->route('login'));
 
 // Submit login terpadu
 Route::post('/login', [UnifiedLoginController::class, 'login'])->name('login.submit');
+
+Route::get('/mahasiswa/pengumpulan/{submissionId}/preview', StudentSubmissionPreviewController::class)
+    ->middleware('auth:mahasiswa')
+    ->whereNumber('submissionId')
+    ->name('mahasiswa.pengumpulan.preview');
 
 Route::get('/dosen/foto-profil', function () {
     $dosen = Auth::guard('dosen')->user();

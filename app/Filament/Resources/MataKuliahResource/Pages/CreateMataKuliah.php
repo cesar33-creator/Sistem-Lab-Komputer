@@ -4,7 +4,7 @@ namespace App\Filament\Resources\MataKuliahResource\Pages;
 
 use App\Filament\Resources\MataKuliahResource;
 use Filament\Actions;
-use Filament\Resources\Pages\CreateRecord;
+use App\Filament\Resources\Pages\CreateRecord;
 
 class CreateMataKuliah extends CreateRecord
 {

@@ -14,7 +14,7 @@ class EditDosen extends EditRecord
     {
         return [
             Actions\DeleteAction::make()
-                ->label('Hapus Dosen'),
+                ->label('Delete Dosen'),
         ];
     }
 }

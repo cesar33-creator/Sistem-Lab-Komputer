@@ -250,7 +250,8 @@ class ModulResource extends Resource
                         return Storage::disk('local')->download($record->file_modul);
                     }),
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->modalHeading('Delete Modul'),
             ]);
     }
 

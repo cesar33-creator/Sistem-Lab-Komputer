@@ -5,6 +5,8 @@ namespace App\Filament\Resources\ModulResource\Pages;
 use App\Filament\Resources\ModulResource;
 use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\HtmlString;
+use Illuminate\Contracts\Support\Htmlable;
 
 class EditModul extends EditRecord
 {
@@ -15,19 +17,9 @@ class EditModul extends EditRecord
         return 'Edit Modul';
     }
 
-    public function getSubheading(): ?string
+    public function getSubheading(): string|Htmlable|null
     {
-        return 'Perbarui informasi dan materi modul untuk kelas tujuan.';
-    }
-
-    protected function getSaveFormAction(): Actions\Action
-    {
-        return parent::getSaveFormAction()->label('Simpan Perubahan');
-    }
-
-    protected function getCancelFormAction(): Actions\Action
-    {
-        return parent::getCancelFormAction()->label('Batal');
+        return new HtmlString('<span class="text-sm text-gray-500 dark:text-gray-400">Perbarui informasi dan materi modul untuk kelas tujuan.</span>');
     }
 
     protected function mutateFormDataBeforeFill(array $data): array
@@ -49,7 +41,8 @@ class EditModul extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            Actions\DeleteAction::make(),
+            Actions\DeleteAction::make()
+                ->label('Delete Modul'),
         ];
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Absensi;
 use App\Models\Mahasiswa;
 use App\Models\Pertemuan;
 use App\Models\ProgramStudi;
+use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\Support\Htmlable;
@@ -210,17 +211,49 @@ class ListMahasiswas extends ListRecords
         return $resourceClass::getUrl('edit', ['record' => $record]);
     }
 
-    public function hapusRecord(int|string $key): void
+    public function deleteMahasiswaAction(): Action
+    {
+        return Action::make('deleteMahasiswa')
+            ->label('Delete')
+            ->color('danger')
+            ->icon('heroicon-o-trash')
+            ->requiresConfirmation()
+            ->modalHeading('Delete Student')
+            ->modalDescription('Are you sure you want to delete this student?')
+            ->modalSubmitActionLabel('Delete')
+            ->modalCancelActionLabel('Cancel')
+            ->action(function (array $arguments): void {
+                $key = $arguments['key'] ?? null;
+
+                if ((! is_string($key) && ! is_int($key)) || (string) $key === '') {
+                    Notification::make()
+                        ->title('Invalid student identifier')
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                $this->hapusRecord($key);
+            });
+    }
+
+    protected function hapusRecord(int|string $key): void
     {
         $record = Mahasiswa::query()->find($key);
 
         if (! $record) {
+            Notification::make()
+                ->title('Student not found')
+                ->danger()
+                ->send();
+
             return;
         }
 
         if (! static::getResource()::canDelete($record)) {
             Notification::make()
-                ->title('Aksi hapus tidak diizinkan pada panel ini')
+                ->title('You are not authorized to delete this student')
                 ->danger()
                 ->send();
 
@@ -230,7 +263,7 @@ class ListMahasiswas extends ListRecords
         $record->delete();
 
         Notification::make()
-            ->title('Data mahasiswa berhasil dihapus')
+            ->title('Student deleted successfully')
             ->success()
             ->send();
     }

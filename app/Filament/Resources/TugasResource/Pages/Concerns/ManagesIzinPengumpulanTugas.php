@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TugasResource\Pages\Concerns;
 
 use App\Models\IzinPengumpulanTugas;
 use App\Models\Mahasiswa;
+use App\Models\PengumpulanTugas;
 use App\Models\Tugas;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -22,13 +23,11 @@ trait ManagesIzinPengumpulanTugas
             return collect();
         }
 
-        $permittedNims = IzinPengumpulanTugas::query()
-            ->where('id_tugas', $task->id)
-            ->pluck('nim')
-            ->all();
+        $permittedNims = $this->permissionNims;
 
         return Mahasiswa::query()
             ->where('id_kelas', $task->id_kelas)
+            ->whereNotIn('nim', PengumpulanTugas::query()->where('id_tugas', $task->id)->select('nim'))
             ->orderBy('nama_lengkap')
             ->orderBy('nim')
             ->get()
@@ -36,6 +35,17 @@ trait ManagesIzinPengumpulanTugas
                 'has_submission_permission',
                 in_array($student->nim, $permittedNims, true),
             ));
+    }
+
+    public function getPermissionNimsProperty(): array
+    {
+        if (! $this->viewingSubmissionsTaskId) {
+            return [];
+        }
+
+        $task = $this->findDosenTask($this->viewingSubmissionsTaskId);
+
+        return IzinPengumpulanTugas::query()->where('id_tugas', $task->id)->pluck('nim')->all();
     }
 
     public function grantSubmissionPermissionAction(): Action

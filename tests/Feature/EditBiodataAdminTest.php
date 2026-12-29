@@ -61,6 +61,22 @@ class EditBiodataAdminTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => 1, 'name' => 'Nama Baru', 'email' => 'satu@example.test']);
     }
 
+    public function test_profile_form_has_default_english_actions_without_extra_back_button(): void
+    {
+        app()->setLocale('en');
+        $response = $this->get('/admin/profile')->assertOk();
+        $document = new \DOMDocument;
+        $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $actions = $xpath->query('//div[contains(concat(" ", normalize-space(@class), " "), " fi-form-actions ")]');
+        $this->assertCount(1, $actions);
+        $this->assertStringContainsString('Save changes', $actions->item(0)->textContent);
+        $this->assertStringContainsString('Cancel', $actions->item(0)->textContent);
+        $this->assertStringNotContainsString('Simpan Perubahan', $actions->item(0)->textContent);
+        $this->assertStringNotContainsString('Batal', $actions->item(0)->textContent);
+        $this->assertStringNotContainsString('Kembali ke Dashboard', $actions->item(0)->textContent);
+    }
+
     public function test_updated_email_is_used_to_log_in(): void
     {
         Schema::create('mahasiswas', function (Blueprint $table): void {

@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\RuanganResource\Pages;
 use App\Models\Ruangan;
 use Carbon\Carbon;
+use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -25,7 +26,16 @@ class RuanganResource extends Resource
     {
         return $form
             ->schema([
-                //
+                Forms\Components\TextInput::make('nama_ruangan')
+                    ->label('Nama Ruangan')
+                    ->maxLength(255)
+                    ->required(),
+                Forms\Components\TextInput::make('kapasitas')
+                    ->label('Kapasitas')
+                    ->integer()
+                    ->minValue(0)
+                    ->maxValue(2147483647)
+                    ->required(),
             ]);
     }
 
@@ -104,12 +114,15 @@ class RuanganResource extends Resource
                     }),
             ])
             ->actions([
+                Tables\Actions\ViewAction::make(),
                 Tables\Actions\EditAction::make(),
-                Tables\Actions\DeleteAction::make(),
+                Tables\Actions\DeleteAction::make()
+                    ->modalHeading('Delete Ruangan'),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
+                    Tables\Actions\DeleteBulkAction::make()
+                        ->modalHeading('Delete Ruangan'),
                 ]),
             ]);
     }
