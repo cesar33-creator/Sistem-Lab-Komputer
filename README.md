@@ -11,6 +11,8 @@
 
 Admin dapat menambah dan mengubah nama kelas serta program studinya melalui menu Kelas. Saat nama kelas diubah, nama pada jadwal yang masih sama dengan nama lama ikut diperbarui; nama jadwal khusus tidak diubah. Kelas tidak dapat dihapus selama masih digunakan oleh mahasiswa, jadwal, nilai, modul, atau tugas.
 
+Pada panel dosen, identitas kelas dapat mencakup nama kelas, program studi kelas, dan nama kelas khusus pada jadwal lab. Untuk modul, tugas, dan nilai yang terkait pasangan kelas dan mata kuliah, semua nama jadwal berbeda yang diampu dosen ditampilkan.
+
 Setelah menyimpan data baru dengan tombol buat di panel admin, admin kembali ke daftar; pilihan “buat dan tambah lagi” tetap membuka formulir baru.
 
 Panel dosen menyediakan input nilai untuk mahasiswa dalam kelas dan mata kuliah yang ada di jadwal dosen, termasuk mahasiswa dari program studi yang berbeda. Kepesertaan ditentukan berdasarkan kelas mahasiswa; sistem belum mencatat pendaftaran mata kuliah per mahasiswa. Jalankan `php artisan migrate` untuk menambahkan kolom nilai modul serta keterkaitan mahasiswa, kelas, dan mata kuliah. Data nilai lama yang belum memiliki keterkaitan tersebut tetap tersimpan dan tidak otomatis dimasukkan ke kelas tertentu.
@@ -27,9 +29,11 @@ Pada absensi dosen, pilihan kelas menampilkan kelas dan mata kuliah berdasarkan 
 
 Dosen mengelola modul melalui menu Modul dan memilih kelas yang diampu. Mahasiswa hanya melihat modul untuk kelasnya dan dapat mengunduh file melalui aplikasi. File PDF, DOC, atau DOCX bersifat opsional, maksimal 10 MB, dan tersimpan pada disk privat `local`. Jalankan migrasi untuk menambahkan dosen dan kelas pada modul; modul lama tetap tersimpan tanpa dosen dan kelas, sehingga tidak ditampilkan sampai data tersebut ditentukan.
 
+Card modul mahasiswa menampilkan nama kelas, program studi, dan nama kelas pada jadwal yang cocok dengan dosen serta mata kuliah modul. Jika belum ada jadwal yang cocok, informasi kelas yang tersedia tetap ditampilkan.
+
 Saat membuat modul, dosen memilih pasangan kelas dan mata kuliah sesuai jadwalnya. Modul yang sebelumnya hanya memiliki kelas tetap tersedia dengan mata kuliah “Belum ditentukan”; dosen dapat memilih mata kuliahnya melalui edit modul.
 
-Dashboard dosen menampilkan jadwal berdasarkan hari dalam jadwal lab dan menghitung mahasiswa di bawah 75% dari jumlah hadir dibagi jumlah absensi yang sudah dicatat untuk setiap mahasiswa dan jadwal. Mahasiswa yang belum memiliki catatan absensi tidak dihitung. Kehadiran dosen belum dicatat sistem dan ditampilkan sebagai data yang belum tersedia.
+Dashboard dosen menampilkan total mahasiswa unik di seluruh kelas yang diampu dan jadwal berdasarkan hari dalam jadwal lab. Mahasiswa di bawah 75% dihitung dari jumlah hadir dibagi jumlah absensi yang sudah dicatat untuk setiap mahasiswa dan jadwal; mahasiswa yang belum memiliki catatan absensi tidak dihitung dalam angka tersebut. Kepesertaan ditentukan berdasarkan kelas mahasiswa, bukan pendaftaran mata kuliah.
 
 Dosen dapat memperbarui nama, program studi, dan foto melalui Edit Biodata. NIDN ditampilkan tetapi tidak dapat diubah karena merupakan identitas akun. Foto disimpan pada disk privat dan hanya disajikan ke akun dosen yang bersangkutan; jalankan migrasi untuk menambahkan kolom foto.
 

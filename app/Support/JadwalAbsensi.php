@@ -20,9 +20,9 @@ class JadwalAbsensi
 
     public static function options(): Collection
     {
-        $schedules = self::query()->with(['kelas', 'mataKuliah'])->orderBy('id')->get();
+        $schedules = self::query()->with(['kelas.programStudi', 'mataKuliah'])->orderBy('id')->get();
         $labels = $schedules->mapWithKeys(fn (JadwalLab $jadwal) => [
-            $jadwal->id => ($jadwal->kelas?->nama_kelas ?? $jadwal->nama_kelas).' - '.($jadwal->mataKuliah?->nama_matkul ?? 'Mata kuliah tidak diketahui'),
+            $jadwal->id => TeachingScheduleLabel::for($jadwal).' · '.($jadwal->mataKuliah?->nama_matkul ?? 'Mata kuliah tidak diketahui'),
         ]);
         $duplicates = $labels->duplicates();
 

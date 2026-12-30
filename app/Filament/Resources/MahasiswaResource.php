@@ -3,12 +3,14 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\MahasiswaResource\Pages;
+use App\Models\Kelas;
 use App\Models\Mahasiswa;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 
@@ -98,7 +100,8 @@ class MahasiswaResource extends Resource
 
                 Forms\Components\Select::make('id_kelas')
                     ->label('Kelas')
-                    ->relationship('kelas', 'nama_kelas')
+                    ->relationship('kelas', 'nama_kelas', modifyQueryUsing: fn (Builder $query) => $query->with('programStudi'))
+                    ->getOptionLabelFromRecordUsing(fn (Kelas $record): string => $record->getLabelWithProgramStudi())
                     ->searchable()
                     ->preload()
                     ->required(),

@@ -6,6 +6,7 @@ use App\Filament\Resources\NilaiResource;
 use App\Models\JadwalLab;
 use App\Models\Mahasiswa;
 use App\Models\Nilai;
+use App\Support\TeachingScheduleLabel;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions;
 use Filament\Facades\Filament;
@@ -149,11 +150,10 @@ class ListNilais extends ListRecords
 
         return JadwalLab::query()
             ->where('nidn_dosen', $nidn)
-            ->with(['kelas', 'mataKuliah'])
+            ->with(['kelas.programStudi', 'mataKuliah'])
             ->get()
-            ->mapWithKeys(fn (JadwalLab $schedule): array => [
-                "{$schedule->id_kelas}:{$schedule->id_matkul}" => ($schedule->mataKuliah?->nama_matkul ?? 'Mata Kuliah').' · '.($schedule->kelas?->nama_kelas ?? $schedule->nama_kelas),
-            ])
+            ->groupBy(fn (JadwalLab $schedule): string => "{$schedule->id_kelas}:{$schedule->id_matkul}")
+            ->map(fn ($schedules): string => ($schedules->first()->mataKuliah?->nama_matkul ?? 'Mata Kuliah').' · '.TeachingScheduleLabel::forMany($schedules))
             ->all();
     }
 

@@ -55,7 +55,10 @@ class JadwalLabResource extends Resource
             ->schema([
                 Forms\Components\Select::make('id_kelas')
                     ->label('Kelas')
-                    ->options(fn () => Kelas::query()->pluck('nama_kelas', 'id'))
+                    ->options(fn () => Kelas::query()
+                        ->with('programStudi')
+                        ->get()
+                        ->mapWithKeys(fn (Kelas $kelas): array => [$kelas->id => $kelas->getLabelWithProgramStudi()]))
                     ->required()
                     ->searchable()
                     ->preload()

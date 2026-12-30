@@ -17,6 +17,10 @@ class KelasDosenTest extends TestCase
     {
         parent::setUp();
 
+        Schema::create('program_studis', function (Blueprint $table): void {
+            $table->id();
+            $table->string('nama_prodi');
+        });
         Schema::create('dosens', function (Blueprint $table): void {
             $table->string('nidn')->primary();
             $table->string('nama_dosen');
@@ -24,6 +28,7 @@ class KelasDosenTest extends TestCase
         Schema::create('kelas', function (Blueprint $table): void {
             $table->id();
             $table->string('nama_kelas');
+            $table->unsignedBigInteger('id_prodi')->nullable();
         });
         Schema::create('mata_kuliahs', function (Blueprint $table): void {
             $table->id();
@@ -53,9 +58,10 @@ class KelasDosenTest extends TestCase
             ['nidn' => '123', 'nama_dosen' => 'Dosen Pertama'],
             ['nidn' => '999', 'nama_dosen' => 'Dosen Lain'],
         ]);
+        DB::table('program_studis')->insert(['id' => 1, 'nama_prodi' => 'Teknik Informatika']);
         DB::table('kelas')->insert([
-            ['id' => 1, 'nama_kelas' => 'Kelas A'],
-            ['id' => 2, 'nama_kelas' => 'Kelas B'],
+            ['id' => 1, 'nama_kelas' => 'Kelas A', 'id_prodi' => 1],
+            ['id' => 2, 'nama_kelas' => 'Kelas B', 'id_prodi' => 1],
         ]);
         DB::table('mata_kuliahs')->insert([
             ['id' => 1, 'nama_matkul' => 'Basis Data'],
@@ -80,7 +86,7 @@ class KelasDosenTest extends TestCase
         DB::table('jadwal_labs')->insert([
             [
                 'id_kelas' => 1, 'id_matkul' => 1, 'id_ruangan' => 1,
-                'nama_kelas' => 'Kelas A', 'nidn_dosen' => '123', 'hari' => 'Senin',
+                'nama_kelas' => '2026-IF-A2', 'nidn_dosen' => '123', 'hari' => 'Senin',
                 'jam_mulai' => '08:00:00', 'jam_selesai' => '10:30:00',
             ],
             [
@@ -95,7 +101,7 @@ class KelasDosenTest extends TestCase
             ->assertSeeHtml('<span class="text-sm text-gray-500 dark:text-gray-400">Daftar kelas praktikum yang diampu</span>')
             ->assertSee('Kelas Diampu')
             ->assertSee('Basis Data')
-            ->assertSee('Kelas A')
+            ->assertSee('Kelas A · Teknik Informatika · 2026-IF-A2')
             ->assertSee('2 mahasiswa')
             ->assertSee('08.00–10.30')
             ->assertSee('Lab Komputer 1')

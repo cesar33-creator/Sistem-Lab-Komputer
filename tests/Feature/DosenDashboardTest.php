@@ -31,6 +31,7 @@ class DosenDashboardTest extends TestCase
         Schema::create('kelas', function (Blueprint $table): void {
             $table->id();
             $table->string('nama_kelas');
+            $table->unsignedBigInteger('id_prodi')->nullable();
         });
         Schema::create('mata_kuliahs', function (Blueprint $table): void {
             $table->id();
@@ -71,7 +72,7 @@ class DosenDashboardTest extends TestCase
             ['nidn' => '123', 'nama_dosen' => 'Rina Kartika', 'id_prodi' => 1],
             ['nidn' => '999', 'nama_dosen' => 'Dosen Lain', 'id_prodi' => 1],
         ]);
-        DB::table('kelas')->insert([['id' => 1, 'nama_kelas' => 'Reguler A'], ['id' => 2, 'nama_kelas' => 'Reguler B']]);
+        DB::table('kelas')->insert([['id' => 1, 'nama_kelas' => 'Reguler A', 'id_prodi' => 1], ['id' => 2, 'nama_kelas' => 'Reguler B', 'id_prodi' => null]]);
         DB::table('mata_kuliahs')->insert([['id' => 1, 'nama_matkul' => 'Basis Data'], ['id' => 2, 'nama_matkul' => 'Mata Kuliah Lain']]);
         DB::table('ruangans')->insert(['id' => 1, 'nama_ruangan' => 'Lab Komputer']);
         DB::table('mahasiswas')->insert([
@@ -81,8 +82,8 @@ class DosenDashboardTest extends TestCase
             ['nim' => '999', 'nama_lengkap' => 'Mahasiswa Lain', 'id_kelas' => 2],
         ]);
         DB::table('jadwal_labs')->insert([
-            ['id' => 1, 'id_kelas' => 1, 'id_matkul' => 1, 'id_ruangan' => 1, 'nama_kelas' => 'Reguler A', 'nidn_dosen' => '123', 'hari' => 'Senin', 'jam_mulai' => '08:00:00', 'jam_selesai' => '10:00:00'],
-            ['id' => 2, 'id_kelas' => 1, 'id_matkul' => 1, 'id_ruangan' => 1, 'nama_kelas' => 'Reguler A', 'nidn_dosen' => '123', 'hari' => 'Senin', 'jam_mulai' => '13:00:00', 'jam_selesai' => '15:00:00'],
+            ['id' => 1, 'id_kelas' => 1, 'id_matkul' => 1, 'id_ruangan' => 1, 'nama_kelas' => '2026-IF-A2', 'nidn_dosen' => '123', 'hari' => 'Senin', 'jam_mulai' => '08:00:00', 'jam_selesai' => '10:00:00'],
+            ['id' => 2, 'id_kelas' => 1, 'id_matkul' => 1, 'id_ruangan' => 1, 'nama_kelas' => '2026-IF-A2', 'nidn_dosen' => '123', 'hari' => 'Senin', 'jam_mulai' => '13:00:00', 'jam_selesai' => '15:00:00'],
             ['id' => 3, 'id_kelas' => 2, 'id_matkul' => 2, 'id_ruangan' => 1, 'nama_kelas' => 'Reguler B', 'nidn_dosen' => '999', 'hari' => 'Senin', 'jam_mulai' => '08:00:00', 'jam_selesai' => '10:00:00'],
         ]);
         DB::table('pertemuans')->insert([
@@ -112,14 +113,18 @@ class DosenDashboardTest extends TestCase
         $page = Livewire::test(DosenDashboard::class)
             ->assertSeeHtml('<span class="text-sm text-gray-500 dark:text-gray-400">Ringkasan kelas, kehadiran, dan jadwal mengajar</span>')
             ->assertSee('Rina Kartika')->assertSee('Teknik Informatika')
+            ->assertSee('Reguler A · Teknik Informatika · 2026-IF-A2')
             ->assertSee('Jadwal Mengajar Hari Ini')->assertSee('2 sesi')
             ->assertSee('Berlangsung')->assertSee('Berikutnya')->assertSee('13:00')
             ->assertSee('Andi')->assertSee('50%')
             ->assertDontSee('Budi')->assertDontSee('Citra')->assertDontSee('Mahasiswa Lain')
             ->assertDontSee('Mata Kuliah Lain')
-            ->assertSee('Belum ada data kehadiran dosen');
+            ->assertSee('Total Mahasiswa Diampu')
+            ->assertSee('Mahasiswa dari seluruh kelas yang diampu')
+            ->assertDontSee('Rata-rata Kehadiran Dosen');
         $data = $page->get('dashboardData');
         $this->assertSame(1, $data['classCount']);
+        $this->assertSame(3, $data['studentCount']);
         $this->assertSame(1, $data['lowStudentCount']);
         $this->assertCount(1, $data['lowAttendance']);
         $this->get('/dosen')->assertOk()->assertSee('Rina Kartika');
@@ -129,8 +134,27 @@ class DosenDashboardTest extends TestCase
     {
         $this->actingAs(Dosen::findOrFail('999'), 'dosen');
         DB::table('jadwal_labs')->where('nidn_dosen', '999')->delete();
-        Livewire::test(DosenDashboard::class)->assertSee('Tidak ada jadwal mengajar hari ini.')
+        $page = Livewire::test(DosenDashboard::class)->assertSee('Tidak ada jadwal mengajar hari ini.')
             ->assertSee('Belum ada mahasiswa dengan kehadiran tercatat di bawah 75%.');
+        $this->assertSame(0, $page->get('dashboardData')['studentCount']);
+    }
+
+    public function test_student_total_counts_distinct_students_across_assigned_schedules_and_classes(): void
+    {
+        DB::table('jadwal_labs')->insert([
+            ['id' => 4, 'id_kelas' => 1, 'id_matkul' => 2, 'id_ruangan' => 1, 'nama_kelas' => 'A', 'nidn_dosen' => '123', 'hari' => 'Selasa', 'jam_mulai' => '08:00:00', 'jam_selesai' => '10:00:00'],
+            ['id' => 5, 'id_kelas' => 2, 'id_matkul' => 2, 'id_ruangan' => 1, 'nama_kelas' => 'B', 'nidn_dosen' => '123', 'hari' => 'Rabu', 'jam_mulai' => '08:00:00', 'jam_selesai' => '10:00:00'],
+        ]);
+        DB::table('mahasiswas')->insert(['nim' => '004', 'nama_lengkap' => 'Tanpa Kelas', 'id_kelas' => null]);
+
+        $page = Livewire::test(DosenDashboard::class);
+        $this->assertSame(4, $page->get('dashboardData')['studentCount']);
+
+        $document = new \DOMDocument;
+        $document->loadHTML($page->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
+        $card = (new \DOMXPath($document))->query('//article[contains(@class, "dd-stat")][h2[normalize-space(.)="Total Mahasiswa Diampu"]]/p[contains(@class, "dd-stat-value")]');
+        $this->assertCount(1, $card);
+        $this->assertSame('4', trim($card->item(0)->textContent));
     }
 
     public function test_global_search_is_available_in_the_lecturer_navbar(): void

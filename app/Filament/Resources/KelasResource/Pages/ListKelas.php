@@ -43,7 +43,7 @@ class ListKelas extends ListRecords
 
         return JadwalLab::query()
             ->where('nidn_dosen', $nidn)
-            ->with(['mataKuliah', 'ruangan', 'kelas' => fn ($query) => $query->withCount('mahasiswas')])
+            ->with(['mataKuliah', 'ruangan', 'kelas' => fn ($query) => $query->withCount('mahasiswas'), 'kelas.programStudi'])
             ->orderBy('hari')
             ->orderBy('jam_mulai')
             ->orderBy('id')

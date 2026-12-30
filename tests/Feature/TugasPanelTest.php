@@ -27,9 +27,14 @@ class TugasPanelTest extends TestCase
             $table->string('nidn')->primary();
             $table->string('nama_dosen');
         });
+        Schema::create('program_studis', function (Blueprint $table): void {
+            $table->id();
+            $table->string('nama_prodi');
+        });
         Schema::create('kelas', function (Blueprint $table): void {
             $table->id();
             $table->string('nama_kelas');
+            $table->unsignedBigInteger('id_prodi')->nullable();
         });
         Schema::create('mata_kuliahs', function (Blueprint $table): void {
             $table->id();
@@ -135,6 +140,50 @@ class TugasPanelTest extends TestCase
             ->call('setFilter', 'pending')
             ->assertSee('Belum Dikumpul')
             ->assertDontSee('Input Tugas');
+    }
+
+    public function test_dosen_task_class_labels_include_program_and_distinct_assigned_schedule_names(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('dosen'));
+        $this->actingAs(Dosen::query()->findOrFail('123'), 'dosen');
+        DB::table('program_studis')->insert(['id' => 1, 'nama_prodi' => 'Teknik Informatika']);
+        DB::table('kelas')->where('id', 1)->update(['nama_kelas' => 'Reguler A', 'id_prodi' => 1]);
+        DB::table('jadwal_labs')->where('nidn_dosen', '123')->update(['nama_kelas' => '2026-IF-A2']);
+        DB::table('jadwal_labs')->insert([
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => '2026-IF-A3', 'nidn_dosen' => '123'],
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => '2026-IF-A2', 'nidn_dosen' => '123'],
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => 'Kelas Dosen Lain', 'nidn_dosen' => 'other'],
+        ]);
+        $taskId = $this->createTask('123');
+        $label = 'Basis Data · Reguler A · Teknik Informatika · 2026-IF-A2, 2026-IF-A3';
+
+        $page = Livewire::test(ListTugas::class)
+            ->assertSeeHtml('<option value="1:1">'.$label.'</option>')
+            ->assertDontSee('Kelas Dosen Lain')
+            ->assertSee('Laporan');
+        $this->assertSame(2, substr_count($page->html(), $label));
+
+        $page->call('editTask', $taskId)
+            ->assertSee($label)
+            ->set('editJudulTugas', 'Laporan Baru')
+            ->call('updateTask')->assertHasNoErrors();
+
+        $this->assertDatabaseHas('tugas', ['id' => $taskId, 'judul_tugas' => 'Laporan Baru', 'id_kelas' => 1, 'id_matkul' => 1]);
+    }
+
+    public function test_task_without_current_schedule_keeps_class_and_program_visible(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('dosen'));
+        $this->actingAs(Dosen::query()->findOrFail('123'), 'dosen');
+        DB::table('program_studis')->insert(['id' => 1, 'nama_prodi' => 'Teknik Informatika']);
+        DB::table('kelas')->where('id', 1)->update(['nama_kelas' => 'Reguler A', 'id_prodi' => 1]);
+        $taskId = $this->createTask('123');
+        DB::table('jadwal_labs')->delete();
+
+        Livewire::test(ListTugas::class)
+            ->assertSee('Basis Data · Reguler A · Teknik Informatika')
+            ->call('editTask', $taskId)
+            ->assertSeeHtml('<option value="1:1">Basis Data · Reguler A · Teknik Informatika</option>');
     }
 
     public function test_dosen_can_edit_task_and_recalculate_submission_status(): void
@@ -351,7 +400,7 @@ class TugasPanelTest extends TestCase
 
         Livewire::test(ListTugas::class)
             ->mountAction('confirmDeleteSubmission', ['submissionId' => $submission->id])
-            ->assertSee('Delete Submission')
+            ->assertSee('Delete Tugas')
             ->assertSee('The submitted file will also be deleted. This action cannot be undone.')
             ->assertSee('Cancel')
             ->callMountedAction()->assertHasNoErrors();

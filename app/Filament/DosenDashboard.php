@@ -3,6 +3,7 @@
 namespace App\Filament;
 
 use App\Models\JadwalLab;
+use App\Models\Mahasiswa;
 use Filament\Facades\Filament;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Illuminate\Contracts\Support\Htmlable;
@@ -38,7 +39,7 @@ class DosenDashboard extends BaseDashboard
 
         $schedules = JadwalLab::query()
             ->where('nidn_dosen', $dosen->getAuthIdentifier())
-            ->with(['kelas', 'mataKuliah', 'ruangan'])
+            ->with(['kelas.programStudi', 'mataKuliah', 'ruangan'])
             ->orderBy('jam_mulai')
             ->orderBy('id')
             ->get();
@@ -52,6 +53,9 @@ class DosenDashboard extends BaseDashboard
         return [
             'dosen' => $dosen->load('programStudi'),
             'classCount' => $schedules->unique(fn (JadwalLab $schedule): string => "{$schedule->id_kelas}:{$schedule->id_matkul}")->count(),
+            'studentCount' => Mahasiswa::query()
+                ->whereIn('id_kelas', $schedules->pluck('id_kelas')->filter()->unique())
+                ->count(),
             'today' => $today,
             'next' => $next,
             'time' => $time,

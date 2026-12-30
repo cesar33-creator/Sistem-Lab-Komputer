@@ -30,9 +30,14 @@ class ModulPanelTest extends TestCase
             $table->string('nidn')->primary();
             $table->string('nama_dosen');
         });
+        Schema::create('program_studis', function (Blueprint $table): void {
+            $table->id();
+            $table->string('nama_prodi');
+        });
         Schema::create('kelas', function (Blueprint $table): void {
             $table->id();
             $table->string('nama_kelas');
+            $table->unsignedBigInteger('id_prodi')->nullable();
         });
         Schema::create('mata_kuliahs', function (Blueprint $table): void {
             $table->id();
@@ -247,6 +252,113 @@ class ModulPanelTest extends TestCase
             ->fillForm(['kelas_mata_kuliah' => '2:1'])
             ->call('save')->assertHasFormErrors(['kelas_mata_kuliah']);
         $this->assertDatabaseHas('moduls', ['id' => $module->id, 'id_kelas' => 1, 'id_matkul' => null]);
+    }
+
+    public function test_lecturer_card_shows_program_and_distinct_own_schedule_names(): void
+    {
+        DB::table('program_studis')->insert(['id' => 1, 'nama_prodi' => 'Teknik Informatika']);
+        DB::table('kelas')->where('id', 1)->update(['id_prodi' => 1]);
+        DB::table('jadwal_labs')->where('id_kelas', 1)->update(['nama_kelas' => '2026-IF-A2']);
+        DB::table('jadwal_labs')->insert([
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => '2026-IF-A3', 'nidn_dosen' => '123'],
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => 'Reguler A', 'nidn_dosen' => '123'],
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => 'Jadwal Dosen Lain', 'nidn_dosen' => '999'],
+            ['id_kelas' => 1, 'id_matkul' => 2, 'nama_kelas' => 'Jadwal Matkul Lain', 'nidn_dosen' => '123'],
+        ]);
+        $module = $this->insertModule('Materi', '123', 1);
+        $module->update(['id_matkul' => 1]);
+
+        Livewire::test(ListModuls::class)
+            ->assertSee('Reguler A · Teknik Informatika · 2026-IF-A2, 2026-IF-A3')
+            ->assertDontSee('Jadwal Dosen Lain')
+            ->assertDontSee('Jadwal Matkul Lain')
+            ->assertTableColumnStateSet('kelas.nama_kelas', 'Reguler A · Teknik Informatika · 2026-IF-A2, 2026-IF-A3', $module);
+
+        Filament::setCurrentPanel(Filament::getPanel('mahasiswa'));
+        $this->actingAs(Mahasiswa::findOrFail('001'), 'mahasiswa');
+        Livewire::test(ListModuls::class)
+            ->assertTableColumnStateSet('kelas.nama_kelas', 'Reguler A · Teknik Informatika · 2026-IF-A2, 2026-IF-A3', $module)
+            ->assertDontSee('Jadwal Dosen Lain')
+            ->assertDontSee('Jadwal Matkul Lain');
+    }
+
+    public function test_student_cards_use_each_module_instructors_schedule_and_handle_missing_schedules(): void
+    {
+        DB::table('program_studis')->insert(['id' => 1, 'nama_prodi' => 'Teknik Informatika']);
+        DB::table('kelas')->where('id', 1)->update(['id_prodi' => 1]);
+        DB::table('jadwal_labs')->where('id_kelas', 1)->where('id_matkul', 1)->update(['nama_kelas' => '2026-IF-A2']);
+        DB::table('jadwal_labs')->insert([
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => '2026-IF-B1', 'nidn_dosen' => '999'],
+            ['id_kelas' => 1, 'id_matkul' => 2, 'nama_kelas' => 'Jadwal Matkul Lain', 'nidn_dosen' => '999'],
+        ]);
+        $first = $this->insertModule('Dosen A', '123', 1);
+        $first->update(['id_matkul' => 1]);
+        $second = $this->insertModule('Dosen B', '999', 1);
+        $second->update(['id_matkul' => 1]);
+        $legacy = $this->insertModule('Tanpa matkul', '123', 1);
+        $missing = $this->insertModule('Tanpa jadwal', '999', 1);
+        $missing->update(['id_matkul' => 3]);
+        $otherClass = $this->insertModule('Kelas lain', '999', 2);
+
+        Filament::setCurrentPanel(Filament::getPanel('mahasiswa'));
+        $this->actingAs(Mahasiswa::findOrFail('001'), 'mahasiswa');
+        Livewire::test(ListModuls::class)
+            ->assertCanSeeTableRecords([$first, $second, $legacy, $missing])
+            ->assertCanNotSeeTableRecords([$otherClass])
+            ->assertTableColumnStateSet('kelas.nama_kelas', 'Reguler A · Teknik Informatika · 2026-IF-A2', $first)
+            ->assertTableColumnStateSet('kelas.nama_kelas', 'Reguler A · Teknik Informatika · 2026-IF-B1', $second)
+            ->assertTableColumnStateSet('kelas.nama_kelas', 'Reguler A · Teknik Informatika', $legacy)
+            ->assertTableColumnStateSet('kelas.nama_kelas', 'Reguler A · Teknik Informatika', $missing)
+            ->assertDontSee('Jadwal Matkul Lain');
+    }
+
+    public function test_student_card_labels_do_not_query_per_module(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('mahasiswa'));
+        $this->actingAs(Mahasiswa::findOrFail('001'), 'mahasiswa');
+        $countQueries = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            Livewire::test(ListModuls::class);
+
+            return count(DB::getQueryLog());
+        };
+        $this->insertModule('Pertama', '123', 1);
+        $single = $countQueries();
+        $this->insertModule('Kedua', '123', 1);
+        $this->insertModule('Ketiga', '999', 1);
+
+        $this->assertSame($single, $countQueries());
+    }
+
+    public function test_lecturer_card_handles_legacy_module_and_missing_schedule(): void
+    {
+        DB::table('program_studis')->insert(['id' => 1, 'nama_prodi' => 'Teknik Informatika']);
+        DB::table('kelas')->where('id', 1)->update(['id_prodi' => 1]);
+        $legacy = $this->insertModule('Tanpa matkul', '123', 1);
+        $unscheduled = $this->insertModule('Tanpa jadwal', '123', 2);
+        $unscheduled->update(['id_matkul' => 2]);
+
+        Livewire::test(ListModuls::class)
+            ->assertTableColumnStateSet('kelas.nama_kelas', 'Reguler A · Teknik Informatika', $legacy)
+            ->assertTableColumnStateSet('kelas.nama_kelas', 'Reguler B', $unscheduled);
+    }
+
+    public function test_lecturer_card_class_labels_do_not_query_per_module(): void
+    {
+        $countQueries = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            Livewire::test(ListModuls::class);
+
+            return count(DB::getQueryLog());
+        };
+        $this->insertModule('Pertama', '123', 1);
+        $single = $countQueries();
+        $this->insertModule('Kedua', '123', 1);
+        $this->insertModule('Ketiga', '123', 2);
+
+        $this->assertSame($single, $countQueries());
     }
 
     private function insertModule(string $name, ?string $owner, ?int $class, ?string $path = null): Modul

@@ -10,6 +10,7 @@ use App\Models\Mahasiswa;
 use App\Models\PengumpulanTugas;
 use App\Models\Tugas;
 use App\Services\StudentSubmissionAccess;
+use App\Support\TeachingScheduleLabel;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
@@ -178,22 +179,21 @@ class ListTugas extends ListRecords
         }
 
         return JadwalLab::query()
-            ->with(['kelas', 'mataKuliah'])
+            ->with(['kelas.programStudi', 'mataKuliah'])
             ->where('nidn_dosen', $nidn)
             ->get()
-            ->unique(fn (JadwalLab $schedule): string => "{$schedule->id_kelas}:{$schedule->id_matkul}")
             ->values();
     }
 
     public function getScheduleOptionsProperty(): array
     {
         return $this->dosenSchedules
-            ->mapWithKeys(fn (JadwalLab $schedule): array => [
-                "{$schedule->id_kelas}:{$schedule->id_matkul}" => trim(
-                    ($schedule->mataKuliah?->nama_matkul ?? 'Mata Kuliah').' · '.
-                    ($schedule->kelas?->nama_kelas ?? $schedule->nama_kelas)
-                ),
-            ])
+            ->groupBy(fn (JadwalLab $schedule): string => "{$schedule->id_kelas}:{$schedule->id_matkul}")
+            ->map(function ($schedules): string {
+                $first = $schedules->first();
+
+                return ($first->mataKuliah?->nama_matkul ?? 'Mata Kuliah').' · '.TeachingScheduleLabel::forMany($schedules);
+            })
             ->all();
     }
 
@@ -207,7 +207,7 @@ class ListTugas extends ListRecords
 
         return Tugas::query()
             ->where('nidn_dosen', $nidn)
-            ->with(['kelas' => fn ($query) => $query->withCount('mahasiswas'), 'mataKuliah'])
+            ->with(['kelas' => fn ($query) => $query->withCount('mahasiswas')->with('programStudi'), 'mataKuliah'])
             ->withCount([
                 'pengumpulanTugas as collected_count' => fn (Builder $query) => $query
                     ->whereIn('nim', Mahasiswa::query()
@@ -300,7 +300,7 @@ class ListTugas extends ListRecords
     public function getEditingTaskProperty(): ?Tugas
     {
         return $this->editingTaskId
-            ? $this->findDosenTask($this->editingTaskId)->load(['kelas', 'mataKuliah'])
+            ? $this->findDosenTask($this->editingTaskId)->load(['kelas.programStudi', 'mataKuliah'])
             : null;
     }
 

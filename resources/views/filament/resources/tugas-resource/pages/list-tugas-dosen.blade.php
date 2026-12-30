@@ -137,7 +137,7 @@
                                 <td>
                                     <span class="tugas-dosen-task-title">{{ $task->judul_tugas }}</span>
                                     <span class="tugas-dosen-task-class">
-                                        {{ $task->mataKuliah?->nama_matkul ?? 'Mata Kuliah' }} · {{ $task->kelas?->nama_kelas ?? '-' }}
+                                        {{ $scheduleOptions[$task->id_kelas . ':' . $task->id_matkul] ?? (($task->mataKuliah?->nama_matkul ?? 'Mata Kuliah') . ' · ' . \App\Support\TeachingScheduleLabel::forClass($task->kelas, collect())) }}
                                     </span>
                                 </td>
                                 <td>{{ $task->deadline->locale('id')->translatedFormat('d M Y') }}</td>
@@ -186,7 +186,7 @@
                         <label class="tugas-dosen-label" for="edit-kelas-tugas">Kelas</label>
                         <select id="edit-kelas-tugas" class="tugas-dosen-input tugas-dosen-select" wire:model="editKelasMataKuliah" required>
                             @if (! array_key_exists($editingTask->id_kelas . ':' . $editingTask->id_matkul, $scheduleOptions))
-                                <option value="{{ $editingTask->id_kelas }}:{{ $editingTask->id_matkul }}">{{ $editingTask->mataKuliah?->nama_matkul }} · {{ $editingTask->kelas?->nama_kelas }}</option>
+                                <option value="{{ $editingTask->id_kelas }}:{{ $editingTask->id_matkul }}">{{ $editingTask->mataKuliah?->nama_matkul }} · {{ \App\Support\TeachingScheduleLabel::forClass($editingTask->kelas, collect()) }}</option>
                             @endif
                             @foreach ($scheduleOptions as $value => $label)
                                 <option value="{{ $value }}">{{ $label }}</option>

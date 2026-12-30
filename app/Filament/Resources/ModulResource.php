@@ -6,6 +6,7 @@ use App\Filament\Resources\ModulResource\Pages;
 use App\Models\JadwalLab;
 use App\Models\Modul;
 use App\Support\JadwalAbsensi;
+use App\Support\TeachingScheduleLabel;
 use Filament\Facades\Filament;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -205,6 +206,16 @@ class ModulResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->defaultSort('tanggal', 'desc')
+            ->modifyQueryUsing(fn (Builder $query) => $query->when(
+                in_array(Filament::getCurrentPanel()?->getId(), ['dosen', 'mahasiswa'], true),
+                fn (Builder $query) => $query->with([
+                    'kelas.programStudi',
+                    'kelas.jadwalLabs' => fn ($schedules) => $schedules->when(
+                        Filament::getCurrentPanel()?->getId() === 'dosen',
+                        fn ($schedules) => $schedules->where('nidn_dosen', Auth::guard('dosen')->id()),
+                    ),
+                ]),
+            ))
             ->contentGrid(['default' => 1, 'md' => 2, 'xl' => 3])
             ->searchPlaceholder('Cari nama modul')
             ->emptyStateHeading('Belum ada modul')
@@ -221,7 +232,12 @@ class ModulResource extends Resource
                         ->label('Mata Kuliah')->placeholder('Mata kuliah belum ditentukan')
                         ->icon('heroicon-o-academic-cap')->color('primary')->weight('medium')->wrap(),
                     Tables\Columns\TextColumn::make('kelas.nama_kelas')
-                        ->label('Kelas')->icon('heroicon-o-user-group')->color('gray'),
+                        ->label('Kelas')->icon('heroicon-o-user-group')->color('gray')
+                        ->getStateUsing(fn (Modul $record): string => TeachingScheduleLabel::forClass(
+                            $record->kelas,
+                            $record->kelas?->jadwalLabs->where('nidn_dosen', $record->nidn_dosen)->where('id_matkul', $record->id_matkul) ?? collect(),
+                        ))
+                        ->wrap(),
                     Tables\Columns\TextColumn::make('dosen.nama_dosen')
                         ->label('Dosen')->icon('heroicon-o-user')->color('gray'),
                     Tables\Columns\TextColumn::make('tanggal')

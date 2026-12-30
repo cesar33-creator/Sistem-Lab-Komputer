@@ -25,9 +25,14 @@ class NilaiDosenTest extends TestCase
             $table->string('nama_dosen');
             $table->unsignedBigInteger('id_prodi')->nullable()->default(1);
         });
+        Schema::create('program_studis', function (Blueprint $table): void {
+            $table->id();
+            $table->string('nama_prodi');
+        });
         Schema::create('kelas', function (Blueprint $table): void {
             $table->id();
             $table->string('nama_kelas');
+            $table->unsignedBigInteger('id_prodi')->nullable();
         });
         Schema::create('mata_kuliahs', function (Blueprint $table): void {
             $table->id();
@@ -145,6 +150,26 @@ class NilaiDosenTest extends TestCase
             ->assertHasNoErrors();
         $this->assertDatabaseCount('nilais', 10);
         $this->assertDatabaseHas('nilais', ['nim' => '001', 'nilai_akhir' => 100, 'grade' => 'A']);
+    }
+
+    public function test_class_dropdown_shows_program_and_distinct_own_schedule_names(): void
+    {
+        DB::table('program_studis')->insert(['id' => 1, 'nama_prodi' => 'Teknik Informatika']);
+        DB::table('kelas')->where('id', 1)->update(['id_prodi' => 1]);
+        DB::table('jadwal_labs')->where('id_kelas', 1)->update(['nama_kelas' => '2026-IF-A2']);
+        DB::table('jadwal_labs')->insert([
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => '2026-IF-A3', 'nidn_dosen' => '123'],
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => '2026-IF-A2', 'nidn_dosen' => '123'],
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => 'Kelas A', 'nidn_dosen' => '123'],
+            ['id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => 'Jadwal Dosen Lain', 'nidn_dosen' => '999'],
+        ]);
+
+        $page = $this->gradePage()->assertSee('Kelas A · Teknik Informatika · 2026-IF-A2, 2026-IF-A3');
+
+        $this->assertSame(
+            ['1:1' => 'Basis Data · Kelas A · Teknik Informatika · 2026-IF-A2, 2026-IF-A3'],
+            $page->instance()->classOptions,
+        );
     }
 
     public function test_only_assigned_classes_and_their_students_are_visible(): void

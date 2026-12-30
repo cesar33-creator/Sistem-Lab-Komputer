@@ -71,9 +71,9 @@
                 <p class="dd-stat-note">Pasangan kelas dan mata kuliah</p>
             </article>
             <article class="dd-stat">
-                <h2 class="dd-stat-label">Rata-rata Kehadiran Dosen</h2>
-                <p class="dd-stat-value">—</p>
-                <p class="dd-stat-note">Belum ada data kehadiran dosen</p>
+                <h2 class="dd-stat-label">Total Mahasiswa Diampu</h2>
+                <p class="dd-stat-value">{{ $data['studentCount'] }}</p>
+                <p class="dd-stat-note">Mahasiswa dari seluruh kelas yang diampu</p>
             </article>
             <article class="dd-stat">
                 <h2 class="dd-stat-label">Jadwal Mengajar Hari Ini</h2>
@@ -102,7 +102,7 @@
                     <div class="dd-schedule {{ $finished ? 'done' : '' }}">
                         <div>
                             <p class="dd-item-title">{{ $schedule->mataKuliah?->nama_matkul ?? 'Mata kuliah tidak diketahui' }}</p>
-                            <p class="dd-muted">{{ $schedule->hari }} · {{ substr($schedule->jam_mulai, 0, 5) }}–{{ substr($schedule->jam_selesai, 0, 5) }} · {{ $schedule->ruangan?->nama_ruangan ?? 'Ruangan belum ditentukan' }} · {{ $schedule->kelas?->nama_kelas ?? $schedule->nama_kelas }}</p>
+                            <p class="dd-muted">{{ $schedule->hari }} · {{ substr($schedule->jam_mulai, 0, 5) }}–{{ substr($schedule->jam_selesai, 0, 5) }} · {{ $schedule->ruangan?->nama_ruangan ?? 'Ruangan belum ditentukan' }} · {{ \App\Support\TeachingScheduleLabel::for($schedule) }}</p>
                         </div>
                         <span class="dd-badge {{ $finished ? 'neutral' : '' }}">{{ $status }}</span>
                     </div>

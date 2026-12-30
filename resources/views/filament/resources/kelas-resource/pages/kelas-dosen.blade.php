@@ -35,7 +35,7 @@
                             <td>
                                 <span class="kelas-dosen-course">{{ $schedule->mataKuliah?->nama_matkul ?? '-' }}</span>
                                 <span class="kelas-dosen-class">
-                                    {{ $schedule->kelas?->nama_kelas ?? $schedule->nama_kelas }} · {{ $schedule->kelas?->mahasiswas_count ?? 0 }} mahasiswa
+                                    {{ \App\Support\TeachingScheduleLabel::for($schedule) }} · {{ $schedule->kelas?->mahasiswas_count ?? 0 }} mahasiswa
                                 </span>
                             </td>
                             <td>{{ str_replace(':', '.', substr((string) $schedule->jam_mulai, 0, 5)) }}–{{ str_replace(':', '.', substr((string) $schedule->jam_selesai, 0, 5)) }}</td>

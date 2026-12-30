@@ -19,6 +19,10 @@ class AbsensiDosenTest extends TestCase
     {
         parent::setUp();
 
+        Schema::create('program_studis', function (Blueprint $table): void {
+            $table->id();
+            $table->string('nama_prodi');
+        });
         Schema::create('dosens', function (Blueprint $table): void {
             $table->string('nidn')->primary();
             $table->string('nama_dosen');
@@ -27,6 +31,7 @@ class AbsensiDosenTest extends TestCase
         Schema::create('kelas', function (Blueprint $table): void {
             $table->id();
             $table->string('nama_kelas');
+            $table->unsignedBigInteger('id_prodi')->nullable();
         });
         Schema::create('mata_kuliahs', function (Blueprint $table): void {
             $table->id();
@@ -63,11 +68,12 @@ class AbsensiDosenTest extends TestCase
         });
 
         DB::table('dosens')->insert([['nidn' => '123', 'nama_dosen' => 'Dosen'], ['nidn' => '999', 'nama_dosen' => 'Lain']]);
-        DB::table('kelas')->insert([['id' => 1, 'nama_kelas' => 'Reguler A'], ['id' => 2, 'nama_kelas' => 'Reguler B']]);
+        DB::table('program_studis')->insert(['id' => 1, 'nama_prodi' => 'Teknik Informatika']);
+        DB::table('kelas')->insert([['id' => 1, 'nama_kelas' => 'Reguler A', 'id_prodi' => 1], ['id' => 2, 'nama_kelas' => 'Reguler B', 'id_prodi' => 1]]);
         DB::table('mata_kuliahs')->insert([['id' => 1, 'nama_matkul' => 'Basis Data'], ['id' => 2, 'nama_matkul' => 'Pemrograman']]);
         DB::table('jadwal_labs')->insert([
-            ['id' => 1, 'id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => 'Reguler A', 'nidn_dosen' => '123', 'hari' => 'Senin', 'jam_mulai' => '08:00', 'jam_selesai' => '10:00'],
-            ['id' => 2, 'id_kelas' => 1, 'id_matkul' => 2, 'nama_kelas' => 'Reguler A', 'nidn_dosen' => '123', 'hari' => 'Selasa', 'jam_mulai' => '08:00', 'jam_selesai' => '10:00'],
+            ['id' => 1, 'id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => '2026-IF-A2', 'nidn_dosen' => '123', 'hari' => 'Senin', 'jam_mulai' => '08:00', 'jam_selesai' => '10:00'],
+            ['id' => 2, 'id_kelas' => 1, 'id_matkul' => 2, 'nama_kelas' => '2026-IF-A2', 'nidn_dosen' => '123', 'hari' => 'Selasa', 'jam_mulai' => '08:00', 'jam_selesai' => '10:00'],
             ['id' => 3, 'id_kelas' => 2, 'id_matkul' => 1, 'nama_kelas' => 'Reguler B', 'nidn_dosen' => '999', 'hari' => 'Rabu', 'jam_mulai' => '08:00', 'jam_selesai' => '10:00'],
         ]);
         DB::table('pertemuans')->insert([
@@ -83,8 +89,8 @@ class AbsensiDosenTest extends TestCase
     public function test_dropdown_shows_only_assigned_class_and_course_and_saves_separately(): void
     {
         $page = Livewire::test(ListAbsensis::class)
-            ->assertSee('Reguler A - Basis Data')->assertSee('Reguler A - Pemrograman')
-            ->assertDontSee('Reguler B - Basis Data')
+            ->assertSee('Reguler A · Teknik Informatika · 2026-IF-A2 · Basis Data')->assertSee('Reguler A · Teknik Informatika · 2026-IF-A2 · Pemrograman')
+            ->assertDontSee('Reguler B · Teknik Informatika · Basis Data')
             ->assertSet('jadwalId', 1)->assertSet('pertemuan', 1)
             ->call('setStatus', '001', 'Hadir')->call('simpan')
             ->set('jadwalId', 2)->assertSet('pertemuan', 2)
@@ -92,6 +98,16 @@ class AbsensiDosenTest extends TestCase
         $this->assertDatabaseHas('absensis', ['nim' => '001', 'id_pertemuan' => 1, 'status_kehadiran' => 'Hadir']);
         $this->assertDatabaseHas('absensis', ['nim' => '001', 'id_pertemuan' => 2, 'status_kehadiran' => 'Sakit']);
         $page->set('jadwalId', 1)->assertSet('status.001', 'Hadir');
+    }
+
+    public function test_recap_dropdown_uses_full_label_and_keeps_schedule_values(): void
+    {
+        Livewire::test(RekapAbsensi::class)
+            ->assertSee('Reguler A · Teknik Informatika · 2026-IF-A2 · Basis Data')
+            ->assertSee('Reguler A · Teknik Informatika · 2026-IF-A2 · Pemrograman')
+            ->assertDontSee('Reguler B · Teknik Informatika')
+            ->assertSeeHtml('value="1"')->assertSeeHtml('value="2"')
+            ->assertDontSeeHtml('value="3"');
     }
 
     public function test_attendance_and_recap_include_students_from_other_programs_in_assigned_class(): void
@@ -167,18 +183,18 @@ class AbsensiDosenTest extends TestCase
     public function test_duplicate_class_course_schedules_are_distinguishable(): void
     {
         DB::table('jadwal_labs')->insert([
-            'id' => 4, 'id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => 'Reguler A',
+            'id' => 4, 'id_kelas' => 1, 'id_matkul' => 1, 'nama_kelas' => '2026-IF-A2',
             'nidn_dosen' => '123', 'hari' => 'Kamis', 'jam_mulai' => '08:00', 'jam_selesai' => '10:00',
         ]);
         Livewire::test(ListAbsensis::class)
-            ->assertSee('Reguler A - Basis Data (Senin 08:00 - 10:00, jadwal 1)')
-            ->assertSee('Reguler A - Basis Data (Kamis 08:00 - 10:00, jadwal 4)');
+            ->assertSee('Reguler A · Teknik Informatika · 2026-IF-A2 · Basis Data (Senin 08:00 - 10:00, jadwal 1)')
+            ->assertSee('Reguler A · Teknik Informatika · 2026-IF-A2 · Basis Data (Kamis 08:00 - 10:00, jadwal 4)');
     }
 
     public function test_no_assigned_schedules_does_not_show_other_classes(): void
     {
         DB::table('jadwal_labs')->where('nidn_dosen', '123')->delete();
         Livewire::test(ListAbsensis::class)->assertSet('jadwalId', null)
-            ->assertSee('Belum ada kelas diampu')->assertDontSee('Reguler B - Basis Data');
+            ->assertSee('Belum ada kelas diampu')->assertDontSee('Reguler B · Teknik Informatika · Basis Data');
     }
 }
